@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quản lý cuộc thi sinh viên – Học viện Kỹ thuật Mật mã</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="style.css?v=4">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="avatar" viewBox="0 0 40 40">
+    <circle cx="20" cy="20" r="20" fill="#dbe7fb"/><circle cx="20" cy="15" r="7" fill="#3b8cf5"/>
+    <path d="M6 36a14 12 0 0 1 28 0z" fill="#3b8cf5"/>
+  </symbol>
+</svg>
+
+<header class="dau"><div class="khung">
+  <a class="thuong-hieu" href="#/">
+    <img class="logo" src="logo.png" alt="Logo Học viện Kỹ thuật Mật mã">
+    <span><b>HỌC VIỆN KỸ THUẬT MẬT MÃ</b><i>ACADEMY OF CRYPTOGRAPHY TECHNIQUES</i></span>
+  </a>
+  <div id="tai-khoan"></div>
+</div></header>
+<nav class="thanh"><div class="khung">
+  <div id="menu"></div>
+  <input id="tim" type="search" placeholder="Tìm kiếm cuộc thi" aria-label="Tìm kiếm cuộc thi">
+</div></nav>
+
+<main id="main"></main>
+
+<footer class="chan">
+  <div class="chan-tren">
+    <img class="logo-lon" src="logo.png" alt="">
+    <div><h4>ĐỊA CHỈ LIÊN HỆ</h4>
+      <p>Trụ sở chính: Số 141, đường Chiến Thắng,<br>Tân Triều, Thanh Trì, Hà Nội.</p>
+      <p>Phân hiệu tại Tp HCM: Số 17A, đường Cộng<br>Hòa, Phường 4, Tân Bình, Hồ Chí Minh.</p></div>
+    <div><h4>THÔNG TIN LIÊN HỆ</h4>
+      <p>Trụ sở chính: 02438.544.244 - Fax 02438.543.024<br>Phân hiệu tại Tp HCM: 02862.939.206 - Fax 02862.903.434</p>
+      <p>Website: https://actvn.edu.vn<br>Email: support@actvn.edu.vn</p></div>
+  </div>
+  <div class="chan-duoi">HỌC VIỆN KỸ THUẬT MẬT MÃ - ACADEMY OF CRYPTOGRAPHY TECHNIQUES</div>
+</footer>
+
+<div id="nen-modal" hidden><div id="modal" role="dialog" aria-modal="true"></div></div>
+<div id="thong-bao" role="status"></div>
+
+<button id="nut-tro-ly" onclick="moTroLy()" aria-controls="tro-ly" aria-expanded="false">💬 Trợ lý</button>
+<section id="tro-ly" hidden aria-label="Trợ lý AI">
+  <header><b>Trợ lý AI</b><button onclick="moTroLy(false)" aria-label="Đóng trợ lý">×</button></header>
+  <div id="tl-ds" aria-live="polite"></div>
+  <form id="tl-form" onsubmit="hoiTroLy(event)">
+    <textarea id="tl-o" rows="2" maxlength="1000" placeholder="Hỏi về cuộc thi, hồ sơ của bạn…" aria-label="Câu hỏi cho trợ lý"></textarea>
+    <button class="nut do">Gửi</button>
+  </form>
+  <small>Trợ lý chỉ đọc dữ liệu bạn được xem và có thể nhầm. Hãy kiểm tra lại trên hệ thống.</small>
+</section>
+<script src="app.js?v=4"></script>
+</body>
+</html>

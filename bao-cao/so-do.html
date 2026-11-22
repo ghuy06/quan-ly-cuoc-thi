@@ -1,0 +1,746 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Sơ đồ báo cáo</title>
+<style>
+  body { font-family: "Segoe UI", Arial, sans-serif; background: #fff; margin: 0; padding: 20px; width: 1140px; }
+  section { padding: 12px; margin-bottom: 40px; display: inline-block; min-width: 600px; max-width: 1100px; background: #fff; }
+  h3 { font-size: 13px; color: #999; margin: 0 0 6px; }
+</style>
+</head>
+<body>
+
+<h3>uc-tong-quat</h3>
+<section id="uc-tong-quat"></section>
+
+<h3>hd-dang-ky</h3>
+<section id="hd-dang-ky"><pre class="mermaid">
+flowchart TB
+  subgraph SV[Sinh viên]
+    s0((●)) --> s1(Xem chi tiết cuộc thi)
+    s1 --> s2(Điền và gửi hồ sơ đăng ký)
+    s5(Bổ sung hồ sơ)
+    s9(Nhận kết quả duyệt)
+  end
+  subgraph HT[Hệ thống]
+    h1{Hồ sơ hợp lệ?}
+    h2(Lưu hồ sơ: CHO_DUYET)
+    h3(Báo lỗi cụ thể)
+    h6(Cập nhật trạng thái hồ sơ, ghi nhật ký)
+    h7(Tự chuyển TU_CHOI khi hết hạn đăng ký)
+  end
+  subgraph BTC[Ban tổ chức]
+    b1(Xem hồ sơ chờ duyệt)
+    b2{Quyết định}
+    b3(Phê duyệt)
+    b4(Từ chối, ghi lý do)
+    b5(Yêu cầu bổ sung, ghi lý do)
+  end
+  s2 --> h1
+  h1 -- Sai: trùng, quá số thành viên, hết hạn --> h3 --> s2
+  h1 -- Đúng --> h2 --> b1 --> b2
+  b2 -- Đủ điều kiện --> b3 --> h6
+  b2 -- Không đủ --> b4 --> h6
+  b2 -- Thiếu thông tin --> b5 --> s5
+  s5 -- Trong hạn đăng ký --> b1
+  s5 -. Quá hạn .-> h7 --> h6
+  h6 --> s9 --> e((◉))
+</pre></section>
+
+<h3>hd-cham-cong-bo</h3>
+<section id="hd-cham-cong-bo"><pre class="mermaid">
+flowchart TB
+  subgraph BTC[Ban tổ chức]
+    a0((●)) --> a1(Phân công giám khảo cho từng bài)
+    a5(Tổng hợp điểm)
+    a6{Còn bài thiếu điểm?}
+    a7(Nhập điểm cộng nếu có)
+    a8(Phê duyệt và công bố)
+  end
+  subgraph GK[Giám khảo]
+    g1(Tải bài, chấm theo từng tiêu chí)
+    g2(Lưu tạm)
+    g3(Xác nhận và gửi điểm)
+  end
+  subgraph NGOAI[Hệ thống thi ngoài]
+    n1(Gửi điểm kèm mã giao dịch)
+  end
+  subgraph HT[Hệ thống]
+    h1{Mã giao dịch đã có?}
+    h2(Ghi điểm, ghi nhật ký)
+    h3(Bỏ qua, trả về thành công)
+    h4(Tính trung bình theo tiêu chí, xếp hạng)
+    h5(Chuyển DA_CONG_BO, hiển thị kết quả)
+  end
+  a1 --> g1 --> g2 --> g3 --> h2
+  a0 --> n1 --> h1
+  h1 -- Chưa --> h2
+  h1 -- Rồi --> h3
+  h2 --> a5 --> h4 --> a6
+  a6 -- Còn --> g1
+  a6 -- Không --> a7 --> a8 --> h5 --> e((◉))
+</pre></section>
+
+<h3>hd-phuc-khao</h3>
+<section id="hd-phuc-khao"><pre class="mermaid">
+flowchart TB
+  subgraph SV[Sinh viên]
+    s0((●)) --> s1(Xem kết quả)
+    s1 --> s2(Gửi đơn phúc khảo kèm minh chứng)
+    s9(Nhận phản hồi)
+  end
+  subgraph BTC[Ban tổ chức]
+    b1(Xem đơn)
+    b2{Có căn cứ?}
+    b3(Tiếp nhận, giao chấm lại)
+    b4(Bác bỏ, ghi phản hồi)
+    b6{Chấp nhận điểm mới?}
+    b7(Chấp nhận, ghi phản hồi)
+    b8(Chốt sổ cuộc thi)
+  end
+  subgraph GK[Giám khảo]
+    g1(Chấm lại và gửi điểm)
+  end
+  subgraph HT[Hệ thống]
+    h1(Lưu đơn: MOI_GUI)
+    h2(Chụp điểm cũ, mở quyền chấm lại)
+    h3(Tính lại tổng điểm và xếp hạng)
+    h4(Khôi phục điểm cũ)
+    h5(Ghi nhật ký)
+    h7(Khóa dữ liệu: DA_KHOA)
+  end
+  s2 --> h1 --> b1 --> b2
+  b2 -- Không --> b4 --> h5
+  b2 -- Có --> b3 --> h2 --> g1 --> b6
+  b6 -- Có --> b7 --> h3 --> h5
+  b6 -- Không --> b4
+  b4 -. nếu đã mở chấm lại .-> h4
+  h5 --> s9
+  h5 -- hết hạn phúc khảo, không còn đơn tồn --> b8 --> h7 --> e((◉))
+</pre></section>
+
+<h3>tt-cuoc-thi</h3>
+<section id="tt-cuoc-thi"><pre class="mermaid">
+stateDiagram-v2
+    direction TB
+    [*] --> BAN_NHAP : BTC tạo cuộc thi
+    BAN_NHAP --> MO_DANG_KY : BTC mở đăng ký [tổng tiêu chí = 100, hạn đăng ký chưa qua]
+    BAN_NHAP --> DA_HUY : BTC hủy
+    MO_DANG_KY --> DONG_DANG_KY : hết hạn đăng ký / BTC đóng sớm
+    MO_DANG_KY --> DA_HUY : BTC hủy
+    DONG_DANG_KY --> DANG_THI : đến giờ bắt đầu
+    DANG_THI --> DANG_CHAM : hết giờ thi
+    DANG_CHAM --> DA_CONG_BO : BTC công bố [mọi bài đã đủ điểm]
+    DA_CONG_BO --> DA_KHOA : BTC chốt sổ [hết hạn phúc khảo, không còn đơn chưa xử lý]
+    DA_KHOA --> [*]
+    DA_HUY --> [*]
+</pre></section>
+
+<h3>tt-ho-so</h3>
+<section id="tt-ho-so"><pre class="mermaid">
+stateDiagram-v2
+    direction LR
+    [*] --> CHO_DUYET : sinh viên gửi [cuộc thi MO_DANG_KY]
+    CHO_DUYET --> DA_DUYET : BTC phê duyệt
+    CHO_DUYET --> TU_CHOI : BTC từ chối / ghi lý do
+    CHO_DUYET --> CAN_BO_SUNG : BTC yêu cầu bổ sung / ghi lý do
+    CAN_BO_SUNG --> CHO_DUYET : sinh viên cập nhật
+    CAN_BO_SUNG --> TU_CHOI : hết hạn đăng ký
+    CHO_DUYET --> DA_RUT : sinh viên rút
+    CAN_BO_SUNG --> DA_RUT : sinh viên rút
+    DA_DUYET --> DA_RUT : sinh viên rút [cuộc thi còn MO_DANG_KY]
+    DA_DUYET --> [*]
+    TU_CHOI --> [*]
+    DA_RUT --> [*]
+</pre></section>
+
+<h3>tt-don</h3>
+<section id="tt-don"><pre class="mermaid">
+stateDiagram-v2
+    direction LR
+    [*] --> MOI_GUI : sinh viên gửi [cuộc thi DA_CONG_BO, còn hạn]
+    MOI_GUI --> DANG_XU_LY : BTC tiếp nhận / chụp điểm cũ, mở quyền chấm lại
+    MOI_GUI --> BAC_BO : BTC bác bỏ / ghi phản hồi
+    DANG_XU_LY --> CHAP_NHAN : BTC chấp nhận [giám khảo đã gửi lại điểm] / tính lại xếp hạng
+    DANG_XU_LY --> BAC_BO : BTC bác bỏ / khôi phục điểm cũ
+    CHAP_NHAN --> [*]
+    BAC_BO --> [*]
+</pre></section>
+
+<h3>mien</h3>
+<section id="mien"><pre class="mermaid">
+classDiagram
+  direction LR
+  class NguoiDung { mssv
+    hoTen
+    email
+    loai }
+  class CuocThi { ten
+    loaiHinh
+    hinhThuc
+    trangThai
+    cacMocThoiGian }
+  class TieuChi { ten
+    diemToiDa }
+  class HoSoDangKy { tenDoi
+    deTai
+    trangThai }
+  class BaiThi { tep
+    nopLuc }
+  class PhanCong { daGuiDiem
+    nhanXet }
+  class DiemSo { diem
+    nguon }
+  class KetQua { tongDiem
+    xepHang
+    giaiThuong }
+  class DonKhieuNai { lyDo
+    trangThai
+    phanHoi }
+  class NhatKy { hanhDong
+    giaTriCu
+    giaTriMoi }
+  NguoiDung "1..*" -- "0..*" CuocThi : là BTC / BGK của
+  CuocThi "1" *-- "1..*" TieuChi : chấm theo
+  CuocThi "1" -- "0..*" HoSoDangKy : nhận
+  NguoiDung "1..*" -- "0..*" HoSoDangKy : là thành viên
+  HoSoDangKy "1" -- "0..1" BaiThi : nộp
+  HoSoDangKy "1" -- "0..1" KetQua : đạt
+  BaiThi "1" -- "0..*" PhanCong : được giao
+  NguoiDung "1" -- "0..*" PhanCong : chấm
+  PhanCong "0..1" -- "0..*" DiemSo : nhập
+  TieuChi "1" -- "0..*" DiemSo : theo
+  BaiThi "1" -- "0..*" DiemSo : có
+  BaiThi "1" -- "0..1" DonKhieuNai : bị phúc khảo
+  NguoiDung "1" -- "0..*" DonKhieuNai : gửi
+  NguoiDung "0..1" -- "0..*" NhatKy : thực hiện
+</pre></section>
+
+<h3>tt-pt-dang-ky</h3>
+<section id="tt-pt-dang-ky"><pre class="mermaid">
+sequenceDiagram
+  autonumber
+  actor SV as Sinh viên
+  participant B as «boundary» FormDangKy
+  participant C as «control» DangKyControl
+  participant CT as «entity» CuocThi
+  participant ND as «entity» NguoiDung
+  participant HS as «entity» HoSoDangKy
+  SV->>B: nhập thông tin, bấm Xác nhận đăng ký
+  B->>C: dangKy(cuocThi, thongTin, dsMaSV)
+  C->>CT: layTrangThai()
+  CT-->>C: trangThai, hinhThuc, soThanhVienToiDa
+  alt cuộc thi không ở MO_DANG_KY
+    C-->>B: lỗi "Không trong thời gian đăng ký"
+  else còn mở đăng ký
+    C->>ND: timTheoMaSV(dsMaSV)
+    ND-->>C: danh sách thành viên
+    C->>HS: daCoHoSo(cuocThi, thanhVien)
+    HS-->>C: có / không
+    alt thành viên không tồn tại, quá số lượng hoặc đã có hồ sơ
+      C-->>B: lỗi cụ thể
+      B-->>SV: hiển thị lỗi
+    else hợp lệ
+      C->>HS: tao(thongTin, thanhVien, CHO_DUYET)
+      HS-->>C: maHoSo
+      C-->>B: thành công
+      B-->>SV: "Đã gửi hồ sơ, chờ Ban tổ chức duyệt"
+    end
+  end
+</pre></section>
+
+<h3>tt-pt-cham</h3>
+<section id="tt-pt-cham"><pre class="mermaid">
+sequenceDiagram
+  autonumber
+  actor GK as Giám khảo
+  participant B as «boundary» PhieuCham
+  participant C as «control» ChamDiemControl
+  participant PC as «entity» PhanCong
+  participant TC as «entity» TieuChi
+  participant DS as «entity» DiemSo
+  participant NK as «entity» NhatKy
+  GK->>B: mở bài được phân công
+  B->>C: layPhieu(phanCong)
+  C->>PC: kiemTraThuocVe(giamKhao)
+  PC-->>C: hợp lệ
+  C->>TC: layTheoCuocThi()
+  TC-->>C: danh sách tiêu chí, điểm tối đa
+  C-->>B: phiếu chấm
+  GK->>B: nhập điểm từng tiêu chí, nhận xét, bấm Gửi
+  B->>C: luuDiem(phanCong, diem, gui = true)
+  C->>C: kiểm tra cổng nhập điểm còn mở
+  alt điểm vượt mức tối đa hoặc thiếu tiêu chí
+    C-->>B: lỗi cụ thể
+  else hợp lệ
+    C->>DS: ghi(diem theo tiêu chí)
+    C->>PC: danhDauDaGui()
+    C->>NK: ghi(điểm cũ, điểm mới)
+    C-->>B: thành công
+    B-->>GK: "Đã gửi điểm"
+  end
+</pre></section>
+
+<h3>tt-pt-phuc-khao</h3>
+<section id="tt-pt-phuc-khao"><pre class="mermaid">
+sequenceDiagram
+  autonumber
+  actor BTC as Ban tổ chức
+  participant B as «boundary» TrangXuLyDon
+  participant C as «control» PhucKhaoControl
+  participant D as «entity» DonKhieuNai
+  participant PC as «entity» PhanCong
+  participant DS as «entity» DiemSo
+  participant KQ as «entity» KetQua
+  participant NK as «entity» NhatKy
+  BTC->>B: chọn đơn, bấm Tiếp nhận
+  B->>C: tiepNhan(don)
+  C->>DS: chupDiem(baiThi)
+  DS-->>C: bản chụp điểm cũ
+  C->>D: capNhat(DANG_XU_LY, banChup)
+  C->>PC: moLaiQuyenCham(baiThi)
+  C-->>B: đã tiếp nhận
+  Note over PC,DS: Giám khảo chấm lại và gửi điểm (ca sử dụng Chấm điểm)
+  BTC->>B: nhập phản hồi, chọn Chấp nhận hoặc Bác bỏ
+  B->>C: quyetDinh(don, chapNhan, phanHoi)
+  alt chấp nhận
+    C->>PC: tatCaDaGui(baiThi)
+    PC-->>C: đã gửi đủ
+    C->>KQ: tongHopLai(cuocThi)
+  else bác bỏ
+    C->>DS: khoiPhuc(banChup)
+  end
+  C->>D: capNhat(CHAP_NHAN hoặc BAC_BO, phanHoi)
+  C->>NK: ghi(kết quả cũ, kết quả mới, phản hồi)
+  C-->>B: đã xử lý
+  B-->>BTC: cập nhật danh sách đơn
+</pre></section>
+
+<h3>tt-pt-diem-ngoai</h3>
+<section id="tt-pt-diem-ngoai"><pre class="mermaid">
+sequenceDiagram
+  autonumber
+  actor N as Hệ thống thi ngoài
+  participant B as «boundary» CongNhanDiem
+  participant C as «control» TichHopControl
+  participant HT as «entity» HeThongNgoai
+  participant HS as «entity» HoSoDangKy
+  participant DS as «entity» DiemSo
+  participant NK as «entity» NhatKy
+  N->>B: gửi điểm(apiKey, maGiaoDich, maSV, diem)
+  B->>C: nhanDiem(...)
+  C->>HT: timTheoKhoa(hash(apiKey))
+  alt khóa không hợp lệ
+    C-->>B: 401
+  else khóa hợp lệ
+    C->>DS: tonTai(maGiaoDich)
+    alt đã ghi trước đó
+      C-->>B: 200, trùng lặp (không ghi lại)
+    else chưa có
+      C->>HS: timHoSoDaDuyet(cuocThi, maSV)
+      alt không có trong danh sách đã duyệt hoặc điểm sai thang
+        C-->>B: 422
+      else hợp lệ
+        C->>DS: ghi(diem, nguon = HE_THONG_NGOAI, maGiaoDich)
+        C->>NK: ghi(điểm cũ, điểm mới, maGiaoDich)
+        C-->>B: 200
+      end
+    end
+  end
+  B-->>N: mã trạng thái HTTP
+</pre></section>
+
+<h3>tt-tk-dang-ky</h3>
+<section id="tt-tk-dang-ky"><pre class="mermaid">
+sequenceDiagram
+  autonumber
+  actor SV as Sinh viên
+  participant UI as app.js (trình duyệt)
+  participant R as Express: POST /api/cuoc-thi/id/dang-ky
+  participant MW as Middleware xác thực
+  participant DB as SQLite
+  participant FS as Thư mục uploads
+  SV->>UI: bấm Xác nhận đăng ký
+  opt có tệp đính kèm
+    UI->>R: POST /api/tep (nội dung tệp, Bearer JWT)
+    R->>FS: ghi tệp với tên ngẫu nhiên
+    R-->>UI: 201 tên tệp
+  end
+  UI->>MW: POST dang-ky (JSON, Bearer JWT)
+  MW->>MW: jwt.verify(token)
+  MW->>DB: SELECT nguoi_dung WHERE id AND ACTIVE
+  MW->>R: req.u = người dùng
+  R->>R: can('SINH_VIEN')
+  R->>DB: SELECT cuoc_thi
+  R->>DB: SELECT nguoi_dung theo từng mã SV
+  R->>DB: SELECT hồ sơ còn hiệu lực của từng thành viên
+  alt vi phạm điều kiện
+    R-->>UI: 400 / 409 kèm thông báo
+  else hợp lệ
+    R->>DB: BEGIN
+    R->>DB: INSERT ho_so_dang_ky
+    R->>DB: INSERT thanh_vien (mỗi thành viên)
+    R->>DB: INSERT bai_thi (nếu có tệp bài)
+    R->>DB: COMMIT
+    R-->>UI: 201 mã hồ sơ
+  end
+  UI-->>SV: thông báo và vẽ lại trang
+</pre></section>
+
+<h3>tt-tk-chot-so</h3>
+<section id="tt-tk-chot-so"><pre class="mermaid">
+sequenceDiagram
+  autonumber
+  actor BTC as Ban tổ chức
+  participant UI as app.js (trình duyệt)
+  participant R as Express: POST /api/cuoc-thi/id/chot-so
+  participant DB as SQLite
+  BTC->>UI: bấm Chốt điểm, xác nhận
+  UI->>R: POST chot-so (Bearer JWT)
+  R->>DB: SELECT vai_tro_cuoc_thi (kiểm tra là BTC)
+  R->>DB: SELECT cuoc_thi
+  R->>DB: SELECT COUNT đơn MOI_GUI, DANG_XU_LY
+  alt chưa công bố, chưa hết hạn phúc khảo hoặc còn đơn
+    R-->>UI: 409 kèm lý do
+  else đủ điều kiện
+    R->>DB: UPDATE cuoc_thi SET trang_thai = DA_KHOA
+    R->>DB: INSERT nhat_ky (kèm hash nối chuỗi)
+    R-->>UI: 200
+  end
+  Note over R,DB: Từ đây trigger của CSDL từ chối mọi INSERT, UPDATE, DELETE trên diem_so và ket_qua của cuộc thi
+  UI-->>BTC: trạng thái "Đã chốt điểm (Chỉ đọc)"
+</pre></section>
+
+<h3>goi</h3>
+<section id="goi"><pre class="mermaid">
+flowchart TB
+  giaodien[/"«package» giao diện (public/)"/]
+  subgraph API["«package» API (server.js)"]
+    direction LR
+    xacthuc["xác thực và tài khoản"]
+    cuocthi["cuộc thi"]
+    dangky["đăng ký"]
+    chamdiem["chấm điểm và kết quả"]
+    phuckhao["phúc khảo"]
+    tichhop["tích hợp ngoài"]
+    tep["tệp"]
+    nhatky["nhật ký"]
+  end
+  dulieu[("«package» dữ liệu (schema.sql)")]
+  giaodien -.-> API
+  cuocthi -.-> xacthuc
+  dangky -.-> cuocthi
+  dangky -.-> tep
+  chamdiem -.-> dangky
+  phuckhao -.-> chamdiem
+  tichhop -.-> chamdiem
+  cuocthi -.-> nhatky
+  chamdiem -.-> nhatky
+  phuckhao -.-> nhatky
+  API -.-> dulieu
+</pre></section>
+
+<h3>trien-khai</h3>
+<section id="trien-khai"><pre class="mermaid">
+flowchart LR
+  subgraph PC["«device» Máy người dùng"]
+    br["«execution environment» Trình duyệt<br/>index.html, style.css, app.js"]
+  end
+  subgraph EXT["«device» Máy chủ hệ thống thi ngoài"]
+    ctfd["Nền tảng thi (ví dụ CTFd)"]
+  end
+  subgraph SRV["«device» Máy chủ ứng dụng"]
+    subgraph NODE["«execution environment» Node.js"]
+      app["«artifact» server.js<br/>Express: API và tệp tĩnh"]
+    end
+    db[("«artifact» data.db<br/>SQLite")]
+    up[["«artifact» uploads/<br/>tệp bài thi, minh chứng"]]
+  end
+  br -- "HTTPS, JSON, JWT" --> app
+  ctfd -- "HTTPS, X-API-Key" --> app
+  app -- "node:sqlite" --> db
+  app -- "hệ thống tệp" --> up
+</pre></section>
+
+<h3>lop-thiet-ke</h3>
+<section id="lop-thiet-ke"><pre class="mermaid">
+classDiagram
+  direction LR
+  class NguoiDung {
+    -id: int
+    -mssv: string
+    -hoTen: string
+    -email: string
+    -matKhauHash: string
+    -loai: LoaiTaiKhoan
+    -trangThai: string
+  }
+  class CuocThi {
+    -id: int
+    -ten: string
+    -loaiHinh: string
+    -hinhThuc: string
+    -soTvToiDa: int
+    -trangThai: TrangThaiCuocThi
+    -hanDangKy: datetime
+    -batDau: datetime
+    -ketThuc: datetime
+    -hanPhucKhao: datetime
+  }
+  class TieuChi {
+    -id: int
+    -ten: string
+    -diemToiDa: decimal
+  }
+  class HoSoDangKy {
+    -id: int
+    -tenDoi: string
+    -deTai: string
+    -trangThai: TrangThaiHoSo
+    -lyDoTuChoi: string
+  }
+  class ThanhVien {
+    -laTruongNhom: bool
+  }
+  class BaiThi {
+    -id: int
+    -duongDanTep: string
+    -maNgoai: string
+    -nopLuc: datetime
+  }
+  class PhanCong {
+    -id: int
+    -daGuiDiem: bool
+    -nhanXet: string
+  }
+  class DiemSo {
+    -id: int
+    -diem: decimal
+    -nguon: NguonDiem
+    -maGiaoDich: string
+  }
+  class KetQua {
+    -diemBgk: decimal
+    -diemCong: decimal
+    -tongDiem: decimal
+    -xepHang: int
+    -giaiThuong: string
+  }
+  class DonKhieuNai {
+    -id: int
+    -lyDo: string
+    -trangThai: TrangThaiDon
+    -phanHoi: string
+    -diemCu: json
+  }
+  class XacThuc {
+    &lt;&lt;service&gt;&gt;
+    +dangNhap(email, matKhau) token
+    +can(loai) middleware
+    +ycBTC(nguoiDung, cuocThi)
+  }
+  class CuocThiService {
+    &lt;&lt;service&gt;&gt;
+    +tao(duLieu, tieuChi) int
+    +sua(id, duLieu)
+    +chuyenTrangThai(id, moi)
+    +dongBoThoiGian()
+  }
+  class DangKyService {
+    &lt;&lt;service&gt;&gt;
+    +dangKy(cuocThi, duLieu, dsMaSV) int
+    +duyet(hoSo, quyetDinh, lyDo)
+    +rut(hoSo)
+    +nopBai(hoSo, tep)
+  }
+  class ChamDiemService {
+    &lt;&lt;service&gt;&gt;
+    +phanCong(baiThi, dsGiamKhao)
+    +luuDiem(phanCong, diem, gui)
+    +nhanDiemNgoai(apiKey, maGiaoDich, maSV, diem)
+    +tongHop(cuocThi)
+    +congBo(cuocThi)
+    +chotSo(cuocThi)
+  }
+  class PhucKhaoService {
+    &lt;&lt;service&gt;&gt;
+    +guiDon(baiThi, lyDo, tep) int
+    +tiepNhan(don)
+    +quyetDinh(don, chapNhan, phanHoi)
+  }
+  class NhatKyService {
+    &lt;&lt;service&gt;&gt;
+    +ghi(nguoi, hanhDong, doiTuong, cu, moi, lyDo)
+    +kiemTraChuoiBam() bool
+  }
+  CuocThi "1" *-- "1..*" TieuChi
+  CuocThi "1" o-- "0..*" HoSoDangKy
+  HoSoDangKy "1" *-- "1..*" ThanhVien
+  ThanhVien "0..*" --> "1" NguoiDung
+  HoSoDangKy "1" --> "0..1" BaiThi
+  HoSoDangKy "1" --> "0..1" KetQua
+  BaiThi "1" o-- "0..*" PhanCong
+  PhanCong "0..*" --> "1" NguoiDung : giamKhao
+  PhanCong "0..1" o-- "0..*" DiemSo
+  DiemSo "0..*" --> "1" TieuChi
+  BaiThi "1" --> "0..1" DonKhieuNai
+  DangKyService ..> HoSoDangKy
+  DangKyService ..> CuocThiService
+  ChamDiemService ..> DiemSo
+  ChamDiemService ..> KetQua
+  PhucKhaoService ..> ChamDiemService
+  PhucKhaoService ..> DonKhieuNai
+  CuocThiService ..> XacThuc
+  ChamDiemService ..> NhatKyService
+  PhucKhaoService ..> NhatKyService
+</pre></section>
+
+<h3>erd</h3>
+<section id="erd"><pre class="mermaid">
+erDiagram
+    nguoi_dung ||--o{ vai_tro_cuoc_thi : "giữ vai trò"
+    cuoc_thi ||--o{ vai_tro_cuoc_thi : "có BTC, BGK"
+    cuoc_thi ||--|{ tieu_chi : "chấm theo"
+    cuoc_thi ||--o{ ho_so_dang_ky : "nhận"
+    cuoc_thi ||--o| he_thong_ngoai : "tích hợp"
+    ho_so_dang_ky ||--|{ thanh_vien : "gồm"
+    nguoi_dung ||--o{ thanh_vien : "tham gia"
+    ho_so_dang_ky ||--o| bai_thi : "nộp"
+    ho_so_dang_ky ||--o| ket_qua : "đạt"
+    bai_thi ||--o{ phan_cong : "được giao cho"
+    nguoi_dung ||--o{ phan_cong : "chấm"
+    bai_thi ||--o{ diem_so : "có điểm"
+    tieu_chi ||--o{ diem_so : "theo tiêu chí"
+    phan_cong |o--o{ diem_so : "do giám khảo nhập"
+    bai_thi ||--o| don_khieu_nai : "bị phúc khảo"
+    nguoi_dung ||--o{ don_khieu_nai : "gửi"
+    nguoi_dung |o--o{ nhat_ky : "thực hiện"
+    nguoi_dung { int id PK
+        text mssv UK
+        text ho_ten
+        text email UK
+        text mat_khau_hash
+        text loai
+        text trang_thai }
+    cuoc_thi { int id PK
+        text ten
+        text loai_hinh
+        text hinh_thuc
+        int so_tv_toi_da
+        text trang_thai
+        text han_dang_ky
+        text bat_dau
+        text ket_thuc
+        text han_phuc_khao
+        int nguoi_tao FK }
+    vai_tro_cuoc_thi { int cuoc_thi_id PK,FK
+        int nguoi_dung_id PK,FK
+        text vai_tro PK }
+    tieu_chi { int id PK
+        int cuoc_thi_id FK
+        text ten
+        numeric diem_toi_da }
+    he_thong_ngoai { int id PK
+        int cuoc_thi_id FK,UK
+        text loai
+        text api_key_hash UK }
+    ho_so_dang_ky { int id PK
+        int cuoc_thi_id FK
+        text ten_doi
+        text de_tai
+        text trang_thai
+        text ly_do_tu_choi
+        int nguoi_duyet FK }
+    thanh_vien { int ho_so_id PK,FK
+        int nguoi_dung_id PK,FK
+        int la_truong_nhom }
+    bai_thi { int id PK
+        int ho_so_id FK
+        text duong_dan_tep
+        text ma_ngoai
+        text nop_luc }
+    phan_cong { int id PK
+        int bai_thi_id FK
+        int giam_khao_id FK
+        int da_gui_diem
+        text nhan_xet }
+    diem_so { int id PK
+        int bai_thi_id FK
+        int tieu_chi_id FK
+        int phan_cong_id FK
+        text nguon
+        text ma_giao_dich UK
+        numeric diem }
+    ket_qua { int ho_so_id PK,FK
+        numeric diem_bgk
+        numeric diem_cong
+        numeric tong_diem
+        int xep_hang
+        text giai_thuong }
+    don_khieu_nai { int id PK
+        int bai_thi_id FK,UK
+        int nguoi_gui FK
+        text ly_do
+        text trang_thai
+        text phan_hoi
+        text diem_cu
+        int nguoi_xu_ly FK }
+    nhat_ky { int id PK
+        int nguoi_thuc_hien FK
+        text hanh_dong
+        text bang
+        int ban_ghi_id
+        text gia_tri_cu
+        text gia_tri_moi
+        text thoi_diem
+        text hash }
+</pre></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+// Biểu đồ ca sử dụng vẽ tay bằng SVG để đúng ký hiệu UML (hình người, elip, khung hệ thống)
+const UC = {
+  trai: [
+    ['Người dùng', ['UC01 Xem danh sách và chi tiết cuộc thi', 'UC02 Xem kết quả và xếp hạng', 'UC03 Đăng nhập, đổi mật khẩu']],
+    ['Sinh viên', ['UC04 Đăng ký tham gia', 'UC05 Bổ sung hoặc rút hồ sơ', 'UC06 Nộp bài dự thi', 'UC07 Gửi đơn phúc khảo']],
+    ['Giám khảo', ['UC08 Chấm điểm bài được phân công']],
+    ['Quản trị viên', ['UC09 Quản lý tài khoản', 'UC10 Xem thống kê tổng quan', 'UC11 Xem và kiểm tra nhật ký']],
+  ],
+  phai: [
+    ['Ban tổ chức', ['UC12 Tạo và cấu hình cuộc thi', 'UC13 Chuyển trạng thái cuộc thi', 'UC14 Duyệt hồ sơ đăng ký', 'UC15 Xuất danh sách thí sinh',
+      'UC16 Phân công giám khảo', 'UC17 Tổng hợp điểm và xếp hạng', 'UC18 Công bố kết quả', 'UC19 Xử lý đơn phúc khảo', 'UC20 Chốt sổ cuộc thi', 'UC21 Cấp khóa tích hợp']],
+    ['Hệ thống thi ngoài', ['UC22 Gửi điểm tự động']],
+  ],
+};
+(function veUC() {
+  const H = 52, RX = 150, RY = 20, W = 1080, tren = 60;
+  const soDong = Math.max(...Object.values(UC).map(c => c.reduce((s, [, u]) => s + u.length, 0)));
+  const cao = tren + (soDong + 2.2) * H + 30;
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${cao}" font-family="Segoe UI, Arial" font-size="13">
+    <rect x="200" y="14" width="${W - 400}" height="${cao - 28}" fill="#fff" stroke="#222" stroke-width="1.5"/>
+    <text x="${W / 2}" y="38" text-anchor="middle" font-weight="700" font-size="15">Hệ thống quản lý cuộc thi sinh viên</text>`;
+  const nguoi = (x, y, ten) => `<g stroke="#222" stroke-width="1.5" fill="none"><circle cx="${x}" cy="${y - 22}" r="9"/><path d="M${x} ${y - 13}V${y + 8}M${x - 14} ${y - 4}H${x + 14}M${x} ${y + 8}l-11 16M${x} ${y + 8}l11 16"/></g>
+    <text x="${x}" y="${y + 42}" text-anchor="middle" font-weight="600">${ten}</text>`;
+  for (const [ben, nhom] of Object.entries(UC)) {
+    const trai = ben === 'trai', cx = trai ? 380 : W - 380, ax = trai ? 90 : W - 90;
+    let i = 0;
+    for (const [ten, ucs] of nhom) {
+      const ys = ucs.map(() => tren + (i++) * H + H / 2);
+      const ay = (ys[0] + ys[ys.length - 1]) / 2;
+      s += nguoi(ax, ay, ten);
+      ucs.forEach((u, k) => {
+        s += `<line x1="${ax + (trai ? 18 : -18)}" y1="${ay}" x2="${cx + (trai ? -RX : RX)}" y2="${ys[k]}" stroke="#222"/>
+          <ellipse cx="${cx}" cy="${ys[k]}" rx="${RX}" ry="${RY}" fill="#fff" stroke="#222" stroke-width="1.2"/>
+          <text x="${cx}" y="${ys[k] + 4}" text-anchor="middle">${u}</text>`;
+      });
+      i += 0.6; // khoảng hở giữa các nhóm
+    }
+  }
+  document.querySelector('#uc-tong-quat').innerHTML = s + '</svg>';
+})();
+mermaid.initialize({ startOnLoad: false, theme: 'neutral', securityLevel: 'loose', sequence: { useMaxWidth: true }, flowchart: { useMaxWidth: true } });
+mermaid.run().then(() => (window.xong = true), e => (window.loiVe = e.message || e.str || JSON.stringify(e)));
+</script>
+</body>
+</html>

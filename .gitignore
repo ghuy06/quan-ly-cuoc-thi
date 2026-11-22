@@ -1,0 +1,8 @@
+node_modules/
+.env
+*.db
+*.db-wal
+*.db-shm
+he-thong/uploads/
+.claude/settings.local.json
+~$*
