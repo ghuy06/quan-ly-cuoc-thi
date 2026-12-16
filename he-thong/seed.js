@@ -2,7 +2,7 @@
 // Nạp dữ liệu mẫu để trình diễn: node seed.js (chỉ chạy khi CSDL còn trống).
 // Tài khoản mẫu đều dùng mật khẩu MAT_KHAU bên dưới. Đổi mật khẩu trước khi dùng thật.
 const { app, bamMatKhau, now, run, q1 } = require('./server');
-const MAT_KHAU = 'Kma@2026demo';
+const MAT_KHAU = process.env.SEED_PASSWORD || 'Kma@2026demo'; // máy chủ thật: đặt SEED_PASSWORD
 
 (async () => {
   if (q1('SELECT 1 FROM nguoi_dung')) return console.log('CSDL đã có dữ liệu, bỏ qua.');

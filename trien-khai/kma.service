@@ -1,0 +1,15 @@
+[Unit]
+Description=Quan ly cuoc thi sinh vien
+After=network.target
+
+[Service]
+User=kma
+WorkingDirectory=/opt/kma/he-thong
+EnvironmentFile=/opt/kma/he-thong/.env
+Environment=PORT=3000 DB_FILE=/var/lib/kma/data.db UPLOADS=/var/lib/kma/uploads
+ExecStart=/usr/bin/node server.js
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

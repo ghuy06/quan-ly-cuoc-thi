@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: quan-ly-cuoc-thi
+    runtime: node
+    plan: free
+    rootDir: he-thong
+    buildCommand: npm ci --omit=dev
+    # Đĩa của gói free bị xóa mỗi lần khởi động lại: seed.js tự nạp lại dữ liệu mẫu nếu CSDL trống.
+    startCommand: node seed.js && node server.js
+    envVars:
+      - key: NODE_VERSION
+        value: 24
+      - key: JWT_SECRET
+        generateValue: true
+      - key: SEED_PASSWORD
+        generateValue: true
+      - key: DB_FILE
+        value: /tmp/data.db
+      - key: UPLOADS
+        value: /tmp/uploads
+      - key: AI_BASE_URL
+        value: https://generativelanguage.googleapis.com/v1beta/openai
+      - key: AI_MODEL
+        sync: false
+      - key: AI_API_KEY
+        sync: false
