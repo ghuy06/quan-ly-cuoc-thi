@@ -37,13 +37,13 @@ Kiểm thử trọn luồng nghiệp vụ: `npm test`.
 
 ## Quy tắc nghiệp vụ chính
 
-- Vai trò: tài khoản có loại Admin, Cán bộ, Sinh viên. Cán bộ tạo cuộc thi thì là Ban tổ chức của cuộc thi đó; được phân công chấm thì là giám khảo của cuộc thi đó.
+- Vai trò: tài khoản có loại Admin, Cán bộ, Sinh viên. Cán bộ tạo cuộc thi thì là Ban tổ chức của cuộc thi đó; được phân công chấm bài nào thì là giám khảo của bài đó.
 - Trạng thái cuộc thi: Bản nháp → Mở đăng ký → Đóng đăng ký → Đang thi → Đang chấm → Đã công bố → Đã khóa. Ba bước giữa tự chuyển theo mốc thời gian, Ban tổ chức cũng có thể chuyển sớm.
 - Điểm một bài = tổng theo tiêu chí của trung bình các giám khảo. Tổng điểm tối đa các tiêu chí phải bằng 100.
-- Phúc khảo: Ban tổ chức tiếp nhận thì giám khảo được mở quyền chấm lại. Chấp nhận thì tính lại xếp hạng; bác bỏ thì điểm trả về như cũ.
+- Hồ sơ: Chờ duyệt → Đã duyệt / Từ chối (ghi lý do) / Đã rút. Trưởng nhóm tự sửa hồ sơ khi còn chờ duyệt và còn hạn đăng ký; bị từ chối thì đăng ký lại.
+- Phúc khảo: Ban tổ chức bác bỏ hoặc cho chấm lại (đều ghi phản hồi). Cho chấm lại thì giám khảo được mở quyền chấm; giám khảo cuối cùng gửi lại điểm thì xếp hạng tự tính lại.
 - Chốt sổ: trigger ở CSDL chặn mọi thêm, sửa, xóa trên bảng điểm và kết quả.
 - Nhật ký: mỗi bản ghi chứa SHA-256 nối với bản ghi trước; trang Quản trị báo nếu nhật ký bị sửa.
-- Hệ thống thi ngoài gửi điểm qua `POST /api/tich-hop/diem` với header `X-API-Key`; gửi trùng `ma_giao_dich` không ghi hai lần.
 
 ## Trợ lý AI (tùy chọn)
 

@@ -29,12 +29,11 @@ CREATE TABLE IF NOT EXISTS cuoc_thi (
   created_at    TEXT NOT NULL
 );
 
--- BTC, BGK gắn theo từng cuộc thi
-CREATE TABLE IF NOT EXISTS vai_tro_cuoc_thi (
+-- Cán bộ thuộc Ban tổ chức của từng cuộc thi. Giám khảo suy ra từ bảng phan_cong.
+CREATE TABLE IF NOT EXISTS ban_to_chuc (
   cuoc_thi_id   INTEGER NOT NULL REFERENCES cuoc_thi(id),
   nguoi_dung_id INTEGER NOT NULL REFERENCES nguoi_dung(id),
-  vai_tro       TEXT NOT NULL CHECK (vai_tro IN ('BTC','BGK')),
-  PRIMARY KEY (cuoc_thi_id, nguoi_dung_id, vai_tro)
+  PRIMARY KEY (cuoc_thi_id, nguoi_dung_id)
 );
 
 -- Tổng diem_toi_da của một cuộc thi phải bằng 100 (kiểm tra ở tầng nghiệp vụ khi mở đăng ký)
@@ -43,13 +42,6 @@ CREATE TABLE IF NOT EXISTS tieu_chi (
   cuoc_thi_id INTEGER NOT NULL REFERENCES cuoc_thi(id) ON DELETE CASCADE,
   ten         TEXT NOT NULL,
   diem_toi_da NUMERIC NOT NULL CHECK (diem_toi_da > 0)
-);
-
-CREATE TABLE IF NOT EXISTS he_thong_ngoai (
-  id           INTEGER PRIMARY KEY,
-  cuoc_thi_id  INTEGER NOT NULL UNIQUE REFERENCES cuoc_thi(id),
-  loai         TEXT NOT NULL,
-  api_key_hash TEXT NOT NULL UNIQUE
 );
 
 CREATE TABLE IF NOT EXISTS ho_so_dang_ky (
@@ -61,7 +53,7 @@ CREATE TABLE IF NOT EXISTS ho_so_dang_ky (
   sdt            TEXT,
   tep_minh_chung TEXT,
   trang_thai     TEXT NOT NULL DEFAULT 'CHO_DUYET' CHECK (trang_thai IN
-                 ('CHO_DUYET','CAN_BO_SUNG','DA_DUYET','TU_CHOI','DA_RUT')),
+                 ('CHO_DUYET','DA_DUYET','TU_CHOI','DA_RUT')),
   ly_do_tu_choi  TEXT,
   nguoi_duyet    INTEGER REFERENCES nguoi_dung(id),
   created_at     TEXT NOT NULL,
@@ -77,9 +69,8 @@ CREATE TABLE IF NOT EXISTS thanh_vien (
 
 CREATE TABLE IF NOT EXISTS bai_thi (
   id            INTEGER PRIMARY KEY,
-  ho_so_id      INTEGER NOT NULL REFERENCES ho_so_dang_ky(id),
-  duong_dan_tep TEXT,                               -- tệp bài nộp
-  ma_ngoai      TEXT,                               -- mã trên hệ thống thi ngoài
+  ho_so_id      INTEGER NOT NULL UNIQUE REFERENCES ho_so_dang_ky(id),
+  duong_dan_tep TEXT NOT NULL,
   nop_luc       TEXT NOT NULL
 );
 
@@ -97,19 +88,15 @@ CREATE TABLE IF NOT EXISTS diem_so (
   id           INTEGER PRIMARY KEY,
   bai_thi_id   INTEGER NOT NULL REFERENCES bai_thi(id),
   tieu_chi_id  INTEGER NOT NULL REFERENCES tieu_chi(id),
-  phan_cong_id INTEGER REFERENCES phan_cong(id) ON DELETE CASCADE,  -- NULL nếu điểm từ hệ thống ngoài
-  nguon        TEXT NOT NULL CHECK (nguon IN ('BGK','HE_THONG_NGOAI')),
-  ma_giao_dich TEXT UNIQUE,                         -- chống ghi trùng khi hệ thống ngoài gửi lại
+  phan_cong_id INTEGER NOT NULL REFERENCES phan_cong(id) ON DELETE CASCADE,
   diem         NUMERIC NOT NULL CHECK (diem >= 0),
   created_at   TEXT NOT NULL,
   UNIQUE (phan_cong_id, tieu_chi_id)
 );
 
--- Bản chụp kết quả chính thức: ghi khi tổng hợp/công bố, cập nhật khi chấp nhận phúc khảo
+-- Kết quả chính thức: ghi khi tổng hợp/công bố, cập nhật khi chấm lại theo phúc khảo
 CREATE TABLE IF NOT EXISTS ket_qua (
   ho_so_id    INTEGER PRIMARY KEY REFERENCES ho_so_dang_ky(id),
-  diem_bgk    NUMERIC NOT NULL,
-  diem_cong   NUMERIC NOT NULL DEFAULT 0,
   tong_diem   NUMERIC NOT NULL,
   xep_hang    INTEGER NOT NULL,
   giai_thuong TEXT,
@@ -123,9 +110,8 @@ CREATE TABLE IF NOT EXISTS don_khieu_nai (
   ly_do          TEXT NOT NULL,
   tep_minh_chung TEXT,
   trang_thai     TEXT NOT NULL DEFAULT 'MOI_GUI' CHECK (trang_thai IN
-                 ('MOI_GUI','DANG_XU_LY','CHAP_NHAN','BAC_BO')),
+                 ('MOI_GUI','DANG_CHAM_LAI','DA_CHAM_LAI','BAC_BO')),
   phan_hoi       TEXT,
-  diem_cu        TEXT,                              -- bản chụp điểm lúc tiếp nhận, để khôi phục nếu bác bỏ
   nguoi_xu_ly    INTEGER REFERENCES nguoi_dung(id),
   created_at     TEXT NOT NULL,
   xu_ly_luc      TEXT
@@ -134,7 +120,7 @@ CREATE TABLE IF NOT EXISTS don_khieu_nai (
 -- Nhật ký dạng chuỗi băm: hash = SHA-256(hash bản ghi trước + nội dung bản ghi này)
 CREATE TABLE IF NOT EXISTS nhat_ky (
   id              INTEGER PRIMARY KEY,
-  nguoi_thuc_hien INTEGER REFERENCES nguoi_dung(id),   -- NULL nếu là hệ thống ngoài
+  nguoi_thuc_hien INTEGER REFERENCES nguoi_dung(id),
   hanh_dong       TEXT NOT NULL,
   bang            TEXT,
   ban_ghi_id      INTEGER,

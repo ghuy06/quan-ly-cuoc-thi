@@ -50,11 +50,8 @@ stateDiagram-v2
     [*] --> CHO_DUYET : sinh viên gửi hồ sơ [cuộc thi MO_DANG_KY]
     CHO_DUYET --> DA_DUYET : BTC phê duyệt
     CHO_DUYET --> TU_CHOI : BTC từ chối (bắt buộc ghi lý do)
-    CHO_DUYET --> CAN_BO_SUNG : BTC yêu cầu bổ sung
-    CAN_BO_SUNG --> CHO_DUYET : sinh viên cập nhật
-    CAN_BO_SUNG --> TU_CHOI : hết hạn đăng ký mà chưa bổ sung
+    CHO_DUYET --> CHO_DUYET : trưởng nhóm sửa hồ sơ [cuộc thi MO_DANG_KY]
     CHO_DUYET --> DA_RUT : sinh viên rút
-    CAN_BO_SUNG --> DA_RUT : sinh viên rút
     DA_DUYET --> DA_RUT : sinh viên rút [cuộc thi còn MO_DANG_KY]
     DA_DUYET --> [*]
     TU_CHOI --> [*]
@@ -66,33 +63,31 @@ stateDiagram-v2
 stateDiagram-v2
     direction LR
     [*] --> MOI_GUI : sinh viên gửi [cuộc thi DA_CONG_BO, còn hạn phúc khảo]
-    MOI_GUI --> DANG_XU_LY : BTC tiếp nhận, giao giám khảo phúc khảo
-    MOI_GUI --> BAC_BO : BTC bác (không đủ căn cứ, ghi lý do)
-    DANG_XU_LY --> CHAP_NHAN : giám khảo chấm lại, BTC duyệt / cập nhật điểm, ghi nhật ký, tính lại hạng
-    DANG_XU_LY --> BAC_BO : giữ nguyên điểm (ghi lý do)
-    CHAP_NHAN --> [*]
+    MOI_GUI --> BAC_BO : BTC bác bỏ (ghi phản hồi)
+    MOI_GUI --> DANG_CHAM_LAI : BTC cho chấm lại (ghi phản hồi), mở lại quyền chấm của giám khảo
+    DANG_CHAM_LAI --> DA_CHAM_LAI : giám khảo cuối cùng gửi lại điểm, hệ thống tính lại hạng
+    DA_CHAM_LAI --> [*]
     BAC_BO --> [*]
 </pre>
-<p class="note">Chốt sổ cuộc thi chỉ được phép khi không còn đơn nào ở MOI_GUI hoặc DANG_XU_LY.</p>
+<p class="note">Chốt sổ cuộc thi chỉ được phép khi không còn đơn nào ở MOI_GUI hoặc DANG_CHAM_LAI.</p>
 
 <h2>4. ERD chuẩn hóa (3NF)</h2>
 <p class="note">Khớp với he-thong/schema.sql của hệ thống đã cài đặt.</p>
 <pre class="mermaid">
 erDiagram
-    nguoi_dung ||--o{ vai_tro_cuoc_thi : "giữ vai trò"
-    cuoc_thi ||--o{ vai_tro_cuoc_thi : "có BTC, BGK"
+    nguoi_dung ||--o{ ban_to_chuc : "thuộc"
+    cuoc_thi ||--|{ ban_to_chuc : "do ... tổ chức"
     cuoc_thi ||--|{ tieu_chi : "chấm theo"
     cuoc_thi ||--o{ ho_so_dang_ky : "nhận"
-    cuoc_thi ||--o{ he_thong_ngoai : "tích hợp"
     ho_so_dang_ky ||--|{ thanh_vien : "gồm"
     nguoi_dung ||--o{ thanh_vien : "tham gia"
-    ho_so_dang_ky ||--o{ bai_thi : "nộp"
+    ho_so_dang_ky ||--o| bai_thi : "nộp"
     ho_so_dang_ky ||--o| ket_qua : "đạt"
     bai_thi ||--o{ phan_cong : "được giao cho"
     nguoi_dung ||--o{ phan_cong : "chấm"
     bai_thi ||--o{ diem_so : "có điểm"
     tieu_chi ||--o{ diem_so : "theo tiêu chí"
-    phan_cong |o--o{ diem_so : "do giám khảo nhập"
+    phan_cong ||--o{ diem_so : "do giám khảo nhập"
     bai_thi ||--o{ don_khieu_nai : "bị khiếu nại"
     nguoi_dung ||--o{ don_khieu_nai : "gửi"
     nguoi_dung |o--o{ nhat_ky : "thực hiện"
@@ -123,22 +118,15 @@ erDiagram
         int nguoi_tao FK
         datetime created_at
     }
-    vai_tro_cuoc_thi {
+    ban_to_chuc {
         int cuoc_thi_id PK,FK
         int nguoi_dung_id PK,FK
-        varchar vai_tro PK "BTC, BGK"
     }
     tieu_chi {
         int id PK
         int cuoc_thi_id FK
         varchar ten
         decimal diem_toi_da "tổng theo cuộc thi = 100"
-    }
-    he_thong_ngoai {
-        int id PK
-        int cuoc_thi_id FK
-        varchar loai "CTFD, CODEFORCES, ..."
-        varchar api_key_hash UK
     }
     ho_so_dang_ky {
         int id PK
@@ -161,9 +149,8 @@ erDiagram
     }
     bai_thi {
         int id PK
-        int ho_so_id FK
+        int ho_so_id FK,UK
         varchar duong_dan_tep "tệp trên kho lưu trữ"
-        varchar ma_ngoai "mã bài trên hệ thống thi ngoài"
         datetime nop_luc
     }
     phan_cong {
@@ -178,16 +165,12 @@ erDiagram
         int id PK
         int bai_thi_id FK
         int tieu_chi_id FK
-        int phan_cong_id FK "NULL nếu điểm từ hệ thống ngoài"
-        varchar nguon "BGK, HE_THONG_NGOAI"
-        varchar ma_giao_dich UK "chống ghi trùng"
+        int phan_cong_id FK
         decimal diem
         datetime created_at
     }
     ket_qua {
         int ho_so_id PK,FK
-        decimal diem_bgk
-        decimal diem_cong
         decimal tong_diem
         int xep_hang
         varchar giai_thuong
@@ -201,14 +184,13 @@ erDiagram
         varchar tep_minh_chung
         varchar trang_thai
         text phan_hoi
-        text diem_cu "bản chụp điểm lúc tiếp nhận"
         int nguoi_xu_ly FK
         datetime created_at
         datetime xu_ly_luc
     }
     nhat_ky {
         bigint id PK
-        int nguoi_thuc_hien FK "NULL nếu là hệ thống"
+        int nguoi_thuc_hien FK
         varchar hanh_dong
         varchar bang
         int ban_ghi_id
@@ -225,12 +207,11 @@ erDiagram
 <tr><th>Bảng</th><th>Ràng buộc</th><th>Lý do</th></tr>
 <tr><td>phan_cong</td><td>UNIQUE(bai_thi_id, giam_khao_id)</td><td>Một giám khảo không được giao một bài hai lần</td></tr>
 <tr><td>diem_so</td><td>UNIQUE(phan_cong_id, tieu_chi_id)</td><td>Mỗi giám khảo một điểm cho mỗi tiêu chí</td></tr>
-<tr><td>diem_so</td><td>UNIQUE(ma_giao_dich)</td><td>Hệ thống ngoài gửi lại thì không ghi trùng</td></tr>
 <tr><td>don_khieu_nai</td><td>UNIQUE(bai_thi_id)</td><td>Mỗi bài chỉ phúc khảo một lần</td></tr>
 <tr><td>diem_so</td><td>diem kiểu DECIMAL(6,2), 0 ≤ diem ≤ tieu_chi.diem_toi_da</td><td>Không dùng FLOAT cho điểm</td></tr>
 <tr><td>thanh_vien</td><td>Một người chỉ thuộc một hồ sơ trong mỗi cuộc thi</td><td>Kiểm tra ở tầng nghiệp vụ, vì cuoc_thi_id nằm ở bảng ho_so_dang_ky</td></tr>
 <tr><td>tieu_chi</td><td>Tổng diem_toi_da theo cuoc_thi_id = 100</td><td>Kiểm tra ở tầng nghiệp vụ khi công khai cuộc thi</td></tr>
-<tr><td>ket_qua</td><td>Chỉ ghi khi công bố; cập nhật khi đơn khiếu nại CHAP_NHAN</td><td>Là bản chụp kết quả chính thức, không phải số liệu tính tức thời</td></tr>
+<tr><td>ket_qua</td><td>Chỉ ghi khi công bố; cập nhật khi đơn khiếu nại chấm lại xong</td><td>Là bản chụp kết quả chính thức, không phải số liệu tính tức thời</td></tr>
 <tr><td>diem_so, ket_qua</td><td>Từ chối INSERT/UPDATE/DELETE khi cuoc_thi.trang_thai = DA_KHOA</td><td>Kiểm tra ở tầng nghiệp vụ, thêm trigger ở CSDL</td></tr>
 </table>
 
@@ -238,7 +219,7 @@ erDiagram
 <table>
 <tr><th>Bản cũ</th><th>Bản này</th></tr>
 <tr><td>dsThanhVien là chuỗi cách nhau dấu phẩy</td><td>Bảng thanh_vien; đăng ký cá nhân là hồ sơ có một thành viên</td></tr>
-<tr><td>Một vaiTro cho mỗi người dùng</td><td>vai_tro_cuoc_thi: BTC/BGK gắn theo từng cuộc thi; cột loai chỉ phân biệt Admin, cán bộ, sinh viên</td></tr>
+<tr><td>Một vaiTro cho mỗi người dùng</td><td>ban_to_chuc gắn BTC theo từng cuộc thi, giám khảo suy ra từ phan_cong; cột loai chỉ phân biệt Admin, cán bộ, sinh viên</td></tr>
 <tr><td>Không có tiêu chí, phân công, nhật ký</td><td>tieu_chi, phan_cong, nhat_ky</td></tr>
 <tr><td>tongDiem, xepHang nằm trong hồ sơ đăng ký</td><td>Tách sang ket_qua</td></tr>
 <tr><td>Khiếu nại gắn với một bản ghi điểm</td><td>Gắn với bài thi, vì một bài có nhiều bản ghi điểm (nhiều tiêu chí, nhiều giám khảo)</td></tr>

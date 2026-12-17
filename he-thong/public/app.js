@@ -14,8 +14,8 @@ let ctChon = null;     // cuộc thi đang chọn trong khu quản lý
 
 const TT_CUOC_THI = { BAN_NHAP: 'Bản nháp', MO_DANG_KY: 'Mở đăng ký', DONG_DANG_KY: 'Đã đóng đăng ký', DANG_THI: 'Đang thi',
   DANG_CHAM: 'Đang chấm', DA_CONG_BO: 'Đã công bố - Chờ phúc khảo', DA_KHOA: 'Đã chốt điểm (Chỉ đọc)', DA_HUY: 'Đã hủy' };
-const TT_HO_SO = { CHO_DUYET: ['Chờ duyệt', 'vang'], CAN_BO_SUNG: ['Cần bổ sung', 'vang'], DA_DUYET: ['Đã duyệt', 'xanh'], TU_CHOI: ['Từ chối', 'do'], DA_RUT: ['Đã rút', 'xam'] };
-const TT_DON = { MOI_GUI: ['Mới gửi', 'vang'], DANG_XU_LY: ['Đang xử lý', 'vang'], CHAP_NHAN: ['Chấp nhận', 'xanh'], BAC_BO: ['Bác bỏ', 'do'] };
+const TT_HO_SO = { CHO_DUYET: ['Chờ duyệt', 'vang'], DA_DUYET: ['Đã duyệt', 'xanh'], TU_CHOI: ['Từ chối', 'do'], DA_RUT: ['Đã rút', 'xam'] };
+const TT_DON = { MOI_GUI: ['Mới gửi', 'vang'], DANG_CHAM_LAI: ['Đang chấm lại', 'vang'], DA_CHAM_LAI: ['Đã chấm lại', 'xanh'], BAC_BO: ['Bác bỏ', 'do'] };
 const LOAI_HINH = { CTF: 'CTF', NCKH: 'Nghiên cứu khoa học', OLYMPIC: 'Olympic / Học thuật', PHONG_TRAO: 'Phong trào' };
 const TIEP_THEO = { BAN_NHAP: 'MO_DANG_KY', MO_DANG_KY: 'DONG_DANG_KY', DONG_DANG_KY: 'DANG_THI', DANG_THI: 'DANG_CHAM' };
 const nhan = ([chu, mau]) => `<span class="nhan ${mau}">${chu}</span>`;
@@ -225,17 +225,16 @@ async function veKetQua() {
       <span class="nhan ${ds.find(c => c.id === ctKetQua).trang_thai === 'DA_KHOA' ? 'xam' : 'vang'}">${TT_CUOC_THI[ds.find(c => c.id === ctKetQua).trang_thai]}</span></p>
     <div class="khung-bang">${bangXepHang(kq)}</div></div>`;
 }
-const bangXepHang = (kq, suaDiemCong) => `<table class="bang">
-  <tr><th>Xếp hạng</th><th>Mã bài</th><th>Đội thi/Cá nhân</th><th>Đề tài</th><th>Điểm BGK</th><th>Điểm cộng</th><th>Tổng</th><th>Giải</th></tr>
-  ${kq.map(k => `<tr><td>${k.xep_hang}</td><td>BT${String(k.bai_thi_id).padStart(3, '0')}</td><td>${esc(k.ten)}</td><td>${esc(k.de_tai || '')}</td><td>${k.diem_bgk}</td>
-    <td>${suaDiemCong ? `<button class="lk" onclick="suaDiemCong(${k.ho_so_id}, ${k.diem_cong})">+${k.diem_cong}</button>` : '+' + k.diem_cong}</td>
-    <td class="diem-tong">${k.tong_diem}</td><td>${esc(k.giai_thuong || '')}</td></tr>`).join('') || '<tr><td colspan="8" class="mo">Chưa có kết quả.</td></tr>'}
+const bangXepHang = kq => `<table class="bang">
+  <tr><th>Xếp hạng</th><th>Mã bài</th><th>Đội thi/Cá nhân</th><th>Đề tài</th><th>Tổng điểm</th><th>Giải</th></tr>
+  ${kq.map(k => `<tr><td>${k.xep_hang}</td><td>BT${String(k.bai_thi_id).padStart(3, '0')}</td><td>${esc(k.ten)}</td><td>${esc(k.de_tai || '')}</td>
+    <td class="diem-tong">${k.tong_diem}</td><td>${esc(k.giai_thuong || '')}</td></tr>`).join('') || '<tr><td colspan="6" class="mo">Chưa có kết quả.</td></tr>'}
 </table>`;
 
 // ---------- Trang cá nhân ----------
 async function veCaNhan() {
   canDangNhap();
-  const hs = toi.loai === 'SINH_VIEN' ? await api('GET', '/toi/ho-so') : [];
+  const hs = window.hsToi = toi.loai === 'SINH_VIEN' ? await api('GET', '/toi/ho-so') : [];
   const giai = hs.filter(h => h.ket_qua?.giai_thuong);
   const coKq = hs.filter(h => h.trang_thai === 'DA_DUYET');
   return `<div class="ca-nhan">
@@ -247,13 +246,13 @@ async function veCaNhan() {
     <div class="the"><h3>Hoạt động gần đây</h3>
       ${hs.map(h => `<div class="muc">
         <span>Đã đăng ký <b>${esc(h.ten_cuoc_thi)}</b>${h.ten_doi ? ` – đội ${esc(h.ten_doi)}` : ''}
-          ${h.ly_do_tu_choi && ['TU_CHOI', 'CAN_BO_SUNG'].includes(h.trang_thai) ? `<small class="loi">Ban tổ chức: ${esc(h.ly_do_tu_choi)}</small>` : ''}
+          ${h.ly_do_tu_choi && h.trang_thai === 'TU_CHOI' ? `<small class="loi">Ban tổ chức: ${esc(h.ly_do_tu_choi)}</small>` : ''}
           <small class="mo">Bài dự thi: ${h.bai_thi ? `đã nộp lúc ${ngayGio(h.bai_thi.nop_luc)}` : 'chưa nộp'}</small></span>
         <span class="hang">Trạng thái: ${nhan(TT_HO_SO[h.trang_thai])}
-          ${h.trang_thai === 'CAN_BO_SUNG' && h.la_truong_nhom ? `<button class="nut nho vang" onclick="moBoSung(${h.id})">Bổ sung</button>` : ''}
+          ${h.trang_thai === 'CHO_DUYET' && h.la_truong_nhom && h.trang_thai_cuoc_thi === 'MO_DANG_KY' ? `<button class="nut nho vang" onclick="moSuaHoSo(${h.id})">Sửa hồ sơ</button>` : ''}
           ${['CHO_DUYET', 'DA_DUYET'].includes(h.trang_thai) && ['MO_DANG_KY', 'DONG_DANG_KY', 'DANG_THI'].includes(h.trang_thai_cuoc_thi)
             ? `<label class="nut nho vien">${h.bai_thi ? 'Nộp lại bài' : 'Nộp bài'}<input type="file" hidden onchange="nopBai(${h.id}, this)"></label>` : ''}
-          ${h.la_truong_nhom && (['CHO_DUYET', 'CAN_BO_SUNG'].includes(h.trang_thai) || (h.trang_thai === 'DA_DUYET' && h.trang_thai_cuoc_thi === 'MO_DANG_KY'))
+          ${h.la_truong_nhom && (h.trang_thai === 'CHO_DUYET' || (h.trang_thai === 'DA_DUYET' && h.trang_thai_cuoc_thi === 'MO_DANG_KY'))
             ? `<button class="nut nho" onclick="rutHoSo(${h.id})">Rút</button>` : ''}</span>
       </div>`).join('') || `<p class="mo">${toi.loai === 'SINH_VIEN' ? 'Bạn chưa đăng ký cuộc thi nào.' : 'Tài khoản cán bộ không có hồ sơ dự thi.'}</p>`}
     </div>
@@ -281,13 +280,15 @@ function moDoiMatKhau() {
 }
 function nopBai(id, input) { lam(async () => api('POST', `/ho-so/${id}/bai-thi`, { tep: await taiLen(input) }), 'Đã nộp bài'); }
 function rutHoSo(id) { if (confirm('Rút hồ sơ đăng ký này?')) lam(() => api('POST', `/ho-so/${id}/rut`), 'Đã rút hồ sơ'); }
-function moBoSung(id) {
-  moModal('Bổ sung hồ sơ', `<form onsubmit="event.preventDefault(); lam(async () => api('PUT', '/ho-so/${id}', { de_tai: this.de_tai.value, gvhd: this.gvhd.value, sdt: this.sdt.value, tep_minh_chung: await taiLen(this.mc) }), 'Đã gửi lại hồ sơ')">
-    <label class="truong"><span>Tên dự án / đề tài</span><input name="de_tai"></label>
-    <label class="truong"><span>Giảng viên hướng dẫn</span><input name="gvhd"></label>
-    <label class="truong"><span>Số điện thoại</span><input name="sdt"></label>
-    <label class="truong"><span>Minh chứng kèm theo</span><input type="file" name="mc"></label>
-    <button class="nut do">Gửi lại</button></form>`);
+function moSuaHoSo(id) {
+  const h = window.hsToi.find(x => x.id === id);
+  moModal('Sửa hồ sơ', `<form onsubmit="event.preventDefault(); lam(async () => api('PUT', '/ho-so/${id}', { de_tai: this.de_tai.value, gvhd: this.gvhd.value, sdt: this.sdt.value, tep_minh_chung: await taiLen(this.mc) }), 'Đã lưu hồ sơ')">
+    <p class="mo">Sửa được khi hồ sơ đang chờ duyệt và còn hạn đăng ký.</p>
+    <label class="truong"><span>Tên dự án / đề tài</span><input name="de_tai" value="${esc(h.de_tai || '')}"></label>
+    <label class="truong"><span>Giảng viên hướng dẫn</span><input name="gvhd" value="${esc(h.gvhd || '')}"></label>
+    <label class="truong"><span>Số điện thoại</span><input name="sdt" value="${esc(h.sdt || '')}"></label>
+    <label class="truong"><span>Minh chứng mới (để trống nếu giữ tệp cũ)</span><input type="file" name="mc"></label>
+    <button class="nut do">Lưu</button></form>`);
 }
 function moPhucKhao(baiId) {
   moModal('Gửi đơn phúc khảo', `<form onsubmit="event.preventDefault(); lam(async () => api('POST', '/bai-thi/${baiId}/khieu-nai', { ly_do: this.ly_do.value, tep_minh_chung: await taiLen(this.mc) }), 'Đã gửi đơn phúc khảo')">
@@ -326,7 +327,6 @@ function qlCuocThi(ds) {
         <td><span class="hang" style="justify-content:flex-end;flex-wrap:nowrap;gap:6px">
           <button class="nut nho" ${['BAN_NHAP', 'MO_DANG_KY'].includes(c.trang_thai) ? '' : 'disabled'} onclick="moCuocThi(${c.id})">Chỉnh sửa</button>
           <button class="nut nho" ${TIEP_THEO[c.trang_thai] ? '' : 'disabled'} onclick="doiTrangThai(${c.id})">Đổi trạng thái</button>
-          <button class="nut nho" onclick="capKhoa(${c.id})" title="Cấp API key cho hệ thống thi ngoài">API</button>
           <button class="nut nho do" ${['BAN_NHAP', 'MO_DANG_KY'].includes(c.trang_thai) ? '' : 'disabled'} onclick="huyCuocThi(${c.id})" title="Hủy cuộc thi" aria-label="Hủy cuộc thi">🗑</button>
         </span></td></tr>`).join('') || '<tr><td colspan="4">Chưa có cuộc thi nào.</td></tr>'}</table>`,
   };
@@ -368,15 +368,6 @@ function doiTrangThai(id) {
 function huyCuocThi(id) {
   if (confirm('Hủy cuộc thi này? Thao tác không hoàn tác được.')) lam(() => api('POST', `/cuoc-thi/${id}/chuyen`, { trang_thai: 'DA_HUY' }), 'Đã hủy cuộc thi');
 }
-async function capKhoa(id) {
-  if (!confirm('Cấp API key mới cho hệ thống thi ngoài? Key cũ (nếu có) sẽ hết hiệu lực.')) return;
-  try {
-    const { api_key } = await api('PUT', `/cuoc-thi/${id}/tich-hop`, { loai: 'CTFD' });
-    moModal('API key tích hợp', `<p>Key chỉ hiển thị một lần, hãy sao chép ngay:</p><p><code style="word-break:break-all">${esc(api_key)}</code></p>
-      <p>Hệ thống ngoài gửi điểm bằng:<br><code>POST /api/tich-hop/diem</code>, header <code>X-API-Key</code>, nội dung <code>{ "ma_giao_dich", "mssv", "diem" }</code></p>`);
-  } catch (e) { bao(e.message, true); }
-}
-
 async function qlHoSo(ct, chonCT) {
   const ds = await api('GET', `/cuoc-thi/${ct.id}/ho-so`);
   window.dsHoSo = ds;
@@ -392,7 +383,7 @@ async function qlHoSo(ct, chonCT) {
   };
 }
 function moHoSo(id) {
-  const h = window.dsHoSo.find(x => x.id === id), cho = ['CHO_DUYET', 'CAN_BO_SUNG'].includes(h.trang_thai);
+  const h = window.dsHoSo.find(x => x.id === id), cho = h.trang_thai === 'CHO_DUYET';
   moModal('Chi tiết phiếu đăng ký', `
     <div class="hai-cot"><div>Tên đội / cá nhân:<p>${esc(h.ten_hien_thi)} (${h.ten_doi ? 'Đội nhóm' : 'Cá nhân'})</p></div><div>Đề tài dự thi:<p>${esc(h.de_tai || 'Không có')}</p></div></div>
     Thành viên:<ul>${h.thanh_vien.map(t => `<li>${esc(t.mssv)} - ${esc(t.ho_ten)} (${t.la_truong_nhom ? 'Đội trưởng' : 'Thành viên'})</li>`).join('')}</ul>
@@ -400,9 +391,8 @@ function moHoSo(id) {
     <p>Minh chứng nộp kèm: ${h.tep_minh_chung ? `<button class="lk" onclick="taiTep('${h.tep_minh_chung}')"><i>Tải xuống file minh chứng kèm theo</i></button>` : '<span class="mo">không có</span>'}</p>
     <p>Bài dự thi: ${h.bai_thi?.duong_dan_tep ? `<button class="lk" onclick="taiTep('${h.bai_thi.duong_dan_tep}')"><i>Tải bài dự thi</i></button>` : '<span class="mo">chưa nộp</span>'}</p>
     <p>Trạng thái: ${nhan(TT_HO_SO[h.trang_thai])} ${esc(h.ly_do_tu_choi || '')}</p>
-    ${cho ? `<label class="truong"><span>Ghi chú / Lý do (bắt buộc nếu Từ chối / Yêu cầu bổ sung):</span><textarea id="ly-do" rows="3"></textarea></label>
+    ${cho ? `<label class="truong"><span>Lý do (bắt buộc nếu Từ chối):</span><textarea id="ly-do" rows="3"></textarea></label>
       <div class="hang" style="justify-content:flex-end">
-        <button class="nut vang" onclick="duyet(${id}, 'CAN_BO_SUNG')">Yêu cầu bổ sung</button>
         <button class="nut den" onclick="duyet(${id}, 'TU_CHOI')">Từ chối</button>
         <button class="nut do" onclick="duyet(${id}, 'DA_DUYET')">Phê duyệt</button></div>` : ''}`);
 }
@@ -452,8 +442,7 @@ async function qlKetQua(ct, chonCT) {
     DA_CONG_BO: `<button class="nut do" onclick="chotSo(${ct.id})">Chốt điểm</button>`, DA_KHOA: `<button class="nut vien" onclick="print()">⭳ Xuất báo cáo PDF</button>` }[ct.trang_thai] || '';
   return {
     dau: nut,
-    than: `${chonCT}<div class="khung-bang">${bangXepHang(kq, ct.trang_thai === 'DANG_CHAM')}</div>
-      ${ct.trang_thai === 'DANG_CHAM' ? '<p class="mo">Bấm vào ô Điểm cộng để nhập điểm thưởng trước khi công bố.</p>' : ''}`,
+    than: `${chonCT}<div class="khung-bang">${bangXepHang(kq)}</div>`,
   };
 }
 async function tongHopDiem(cid) {
@@ -463,42 +452,39 @@ async function tongHopDiem(cid) {
     ve();
   } catch (e) { bao(e.message, true); }
 }
-function suaDiemCong(hoSoId, cu) {
-  const v = prompt('Điểm cộng (0–10):', cu);
-  if (v !== null) lam(() => api('PUT', `/ket-qua/${hoSoId}/diem-cong`, { diem_cong: v }), 'Đã cập nhật điểm cộng');
-}
 function congBo(cid) { if (confirm('Công bố kết quả? Sau khi công bố, điểm chỉ thay đổi qua phúc khảo.')) lam(() => api('POST', `/cuoc-thi/${cid}/cong-bo`), 'Đã công bố kết quả'); }
 function chotSo(cid) { if (confirm('Chốt sổ cuộc thi? Dữ liệu điểm sẽ bị khóa vĩnh viễn.')) lam(() => api('POST', `/cuoc-thi/${cid}/chot-so`), 'Đã chốt sổ'); }
 
 async function qlKhieuNai(ct, chonCT) {
   const ds = await api('GET', `/cuoc-thi/${ct.id}/khieu-nai`);
   window.dsDon = ds;
-  const cho = ds.filter(k => ['MOI_GUI', 'DANG_XU_LY'].includes(k.trang_thai)).length;
+  const cho = ds.filter(k => ['MOI_GUI', 'DANG_CHAM_LAI'].includes(k.trang_thai)).length;
   return {
     dau: `<span class="nhan do">Đơn chờ xử lý: ${cho}</span>`,
     than: `${chonCT}<div class="khung-bang"><table class="bang">
       <tr><th>Mã đơn</th><th>Đội thi/Cá nhân</th><th>Ngày gửi</th><th>Điểm hiện tại</th><th>Trạng thái</th><th>Thao tác</th></tr>
       ${ds.map(k => `<tr><td>PK${String(k.id).padStart(3, '0')}</td><td>${esc(k.ten)}</td><td>${ngay(k.created_at)}</td><td>${k.tong_diem ?? ''}</td>
-        <td>${nhan(TT_DON[k.trang_thai])}</td><td><button class="lk" onclick="moDon(${k.id})">${['MOI_GUI', 'DANG_XU_LY'].includes(k.trang_thai) ? 'Xử lý' : 'Xem chi tiết'}</button></td></tr>`).join('') || '<tr><td colspan="6" class="mo">Chưa có đơn nào.</td></tr>'}
+        <td>${nhan(TT_DON[k.trang_thai])}</td><td><button class="lk" onclick="moDon(${k.id})">${k.trang_thai === 'MOI_GUI' ? 'Xử lý' : 'Xem chi tiết'}</button></td></tr>`).join('') || '<tr><td colspan="6" class="mo">Chưa có đơn nào.</td></tr>'}
     </table></div>`,
   };
 }
 function moDon(id) {
-  const k = window.dsDon.find(x => x.id === id), mo = ['MOI_GUI', 'DANG_XU_LY'].includes(k.trang_thai);
+  const k = window.dsDon.find(x => x.id === id), mo = k.trang_thai === 'MOI_GUI';
   moModal(`Chi tiết đơn khiếu nại: PK${String(k.id).padStart(3, '0')}`, `
     <div class="hai-cot"><div>Tên đội / cá nhân:<p>BT${String(k.bai_thi_id).padStart(3, '0')} / ${esc(k.ten)}</p></div><div>Điểm hiện tại:<p>${k.tong_diem ?? ''}</p></div></div>
     <p>Nội dung khiếu nại (người gửi: ${esc(k.nguoi_gui)}):</p><div style="border:1px solid #000;padding:8px 14px;white-space:pre-wrap">${esc(k.ly_do)}</div>
     <p>Minh chứng nộp kèm: ${k.tep_minh_chung ? `<button class="lk" onclick="taiTep('${k.tep_minh_chung}')"><i>Tải xuống file minh chứng kèm theo</i></button>` : '<span class="mo">không có</span>'}</p>
     <hr style="border:0;border-top:1px solid var(--do)"><p><b>Quyết định của Ban Tổ Chức</b> · ${nhan(TT_DON[k.trang_thai])}</p>
-    ${!mo ? `<p>Phản hồi: ${esc(k.phan_hoi)}</p>` : `
-      ${k.trang_thai === 'MOI_GUI' ? `<p><button class="nut vang" onclick="lam(() => api('POST', '/khieu-nai/${id}/tiep-nhan'), 'Đã tiếp nhận, giám khảo được mở quyền chấm lại')">Tiếp nhận & giao giám khảo chấm lại</button></p>`
-        : `<p class="mo">${k.gk_chua_gui ? `Còn ${k.gk_chua_gui} giám khảo chưa gửi lại điểm phúc khảo.` : 'Giám khảo đã gửi lại điểm. Có thể chấp nhận để cập nhật kết quả.'}</p>`}
-      <label class="truong"><span>Phản hồi cho sinh viên (bắt buộc)</span><textarea id="phan-hoi" rows="2"></textarea></label>
+    ${k.phan_hoi ? `<p>Phản hồi: ${esc(k.phan_hoi)}</p>` : ''}
+    ${k.trang_thai === 'DANG_CHAM_LAI' ? `<p class="mo">Còn ${k.gk_chua_gui} giám khảo chưa gửi lại điểm. Khi tất cả đã gửi, kết quả tự cập nhật.</p>` : ''}
+    ${mo ? `<label class="truong"><span>Phản hồi cho sinh viên (bắt buộc)</span><textarea id="phan-hoi" rows="2"></textarea></label>
       <div class="hang" style="justify-content:flex-end">
-        <button class="nut den" onclick="quyetDinh(${id}, false)">Bác bỏ khiếu nại</button>
-        <button class="nut do" ${k.trang_thai === 'DANG_XU_LY' ? '' : 'disabled'} onclick="quyetDinh(${id}, true)">Chấp nhận khiếu nại</button></div>`}`);
+        <button class="nut den" onclick="xuLyDon(${id}, false)">Bác bỏ</button>
+        <button class="nut do" onclick="xuLyDon(${id}, true)">Cho chấm lại</button></div>` : ''}`);
 }
-function quyetDinh(id, chapNhan) { lam(() => api('POST', `/khieu-nai/${id}/quyet-dinh`, { chap_nhan: chapNhan, phan_hoi: $('#phan-hoi').value }), 'Đã xử lý đơn'); }
+function xuLyDon(id, chamLai) {
+  lam(() => api('POST', `/khieu-nai/${id}/xu-ly`, { cham_lai: chamLai, phan_hoi: $('#phan-hoi').value }), chamLai ? 'Đã mở lại quyền chấm cho giám khảo' : 'Đã bác bỏ đơn');
+}
 
 // ---------- Giám khảo chấm điểm ----------
 async function veCham() {

@@ -63,14 +63,11 @@ function dongBoThoiGian() {
   run("UPDATE cuoc_thi SET trang_thai='DONG_DANG_KY' WHERE trang_thai='MO_DANG_KY' AND han_dang_ky < ?", t);
   run("UPDATE cuoc_thi SET trang_thai='DANG_THI' WHERE trang_thai='DONG_DANG_KY' AND bat_dau <= ?", t);
   run("UPDATE cuoc_thi SET trang_thai='DANG_CHAM' WHERE trang_thai='DANG_THI' AND ket_thuc < ?", t);
-  run(`UPDATE ho_so_dang_ky SET trang_thai='TU_CHOI', ly_do_tu_choi='Hết hạn bổ sung hồ sơ'
-       WHERE trang_thai='CAN_BO_SUNG' AND cuoc_thi_id IN
-       (SELECT id FROM cuoc_thi WHERE trang_thai NOT IN ('BAN_NHAP','MO_DANG_KY'))`);
 }
 
 // ---------- Nghiệp vụ dùng chung ----------
 const layCuocThi = id => q1('SELECT * FROM cuoc_thi WHERE id=?', id) || (() => { throw loi(404, 'Không tìm thấy cuộc thi'); })();
-const laBTC = (u, cid) => !!u && !!q1("SELECT 1 FROM vai_tro_cuoc_thi WHERE cuoc_thi_id=? AND nguoi_dung_id=? AND vai_tro='BTC'", cid, u.id);
+const laBTC = (u, cid) => !!u && !!q1('SELECT 1 FROM ban_to_chuc WHERE cuoc_thi_id=? AND nguoi_dung_id=?', cid, u.id);
 const ycBTC = (req, cid) => { if (!laBTC(req.u, cid)) throw loi(403, 'Chỉ Ban tổ chức của cuộc thi mới được thực hiện'); };
 const laThanhVien = (u, hoSoId) => !!u && !!q1('SELECT 1 FROM thanh_vien WHERE ho_so_id=? AND nguoi_dung_id=?', hoSoId, u.id);
 
@@ -90,25 +87,24 @@ const baiChuaCham = cid => q(`
     OR (SELECT COUNT(DISTINCT d.tieu_chi_id) FROM diem_so d WHERE d.bai_thi_id=b.id)
        < (SELECT COUNT(*) FROM tieu_chi t WHERE t.cuoc_thi_id=h.cuoc_thi_id))`, cid);
 
-// Điểm một bài = tổng theo tiêu chí của (trung bình các giám khảo đã gửi và điểm hệ thống ngoài). Thang 100.
+// Điểm một bài = tổng theo tiêu chí của trung bình các giám khảo đã gửi điểm. Thang 100.
 function tongHop(cid) {
   const kq = q(`SELECT h.id, b.id bai FROM ho_so_dang_ky h JOIN bai_thi b ON b.ho_so_id=h.id
                 WHERE h.cuoc_thi_id=? AND h.trang_thai='DA_DUYET'`, cid).map(h => {
-    const cu = q1('SELECT diem_bgk, diem_cong FROM ket_qua WHERE ho_so_id=?', h.id);
+    const cu = q1('SELECT tong_diem FROM ket_qua WHERE ho_so_id=?', h.id);
     // Bài đang được chấm lại (phúc khảo dở dang) thì giữ điểm chính thức cũ
     const dangChamLai = cu && q1('SELECT 1 FROM phan_cong WHERE bai_thi_id=? AND da_gui_diem=0', h.bai);
-    const bgk = dangChamLai ? cu.diem_bgk : lamTron(q1(`SELECT COALESCE(SUM(tb),0) s FROM (
-        SELECT AVG(d.diem) tb FROM diem_so d LEFT JOIN phan_cong p ON p.id=d.phan_cong_id
-        WHERE d.bai_thi_id=? AND (d.phan_cong_id IS NULL OR p.da_gui_diem=1) GROUP BY d.tieu_chi_id)`, h.bai).s);
-    const cong = cu?.diem_cong || 0;
-    return { id: h.id, bgk, cong, tong: lamTron(bgk + cong) };
+    const tong = dangChamLai ? cu.tong_diem : lamTron(q1(`SELECT COALESCE(SUM(tb),0) s FROM (
+        SELECT AVG(d.diem) tb FROM diem_so d JOIN phan_cong p ON p.id=d.phan_cong_id
+        WHERE d.bai_thi_id=? AND p.da_gui_diem=1 GROUP BY d.tieu_chi_id)`, h.bai).s);
+    return { id: h.id, tong };
   }).sort((a, b) => b.tong - a.tong);
   run('DELETE FROM ket_qua WHERE ho_so_id IN (SELECT id FROM ho_so_dang_ky WHERE cuoc_thi_id=?)', cid);
   const t = now();
   kq.forEach((k, i) => {
     k.hang = i && kq[i - 1].tong === k.tong ? kq[i - 1].hang : i + 1; // đồng điểm thì đồng hạng
-    run('INSERT INTO ket_qua (ho_so_id, diem_bgk, diem_cong, tong_diem, xep_hang, giai_thuong, chot_luc) VALUES (?,?,?,?,?,?,?)',
-      k.id, k.bgk, k.cong, k.tong, k.hang, ['Nhất', 'Nhì', 'Ba'][k.hang - 1] || null, t);
+    run('INSERT INTO ket_qua (ho_so_id, tong_diem, xep_hang, giai_thuong, chot_luc) VALUES (?,?,?,?,?)',
+      k.id, k.tong, k.hang, ['Nhất', 'Nhì', 'Ba'][k.hang - 1] || null, t);
   });
 }
 
@@ -124,7 +120,7 @@ function duocSuaDiem(baiThiId) {
   const tt = q1(`SELECT c.trang_thai FROM bai_thi b JOIN ho_so_dang_ky h ON h.id=b.ho_so_id
                  JOIN cuoc_thi c ON c.id=h.cuoc_thi_id WHERE b.id=?`, baiThiId)?.trang_thai;
   return tt === 'DANG_CHAM' || (tt === 'DA_CONG_BO' &&
-    !!q1("SELECT 1 FROM don_khieu_nai WHERE bai_thi_id=? AND trang_thai='DANG_XU_LY'", baiThiId));
+    !!q1("SELECT 1 FROM don_khieu_nai WHERE bai_thi_id=? AND trang_thai='DANG_CHAM_LAI'", baiThiId));
 }
 
 function kiemTraCuocThi(b) {
@@ -192,8 +188,8 @@ app.post('/api/dang-nhap', (req, res) => {
 });
 
 app.get('/api/toi', can(), (req, res) => {
-  const vt = q('SELECT cuoc_thi_id, vai_tro FROM vai_tro_cuoc_thi WHERE nguoi_dung_id=?', req.u.id);
-  res.json({ ...req.u, la_btc: vt.some(v => v.vai_tro === 'BTC'), la_bgk: vt.some(v => v.vai_tro === 'BGK') });
+  res.json({ ...req.u, la_btc: !!q1('SELECT 1 FROM ban_to_chuc WHERE nguoi_dung_id=?', req.u.id),
+    la_bgk: !!q1('SELECT 1 FROM phan_cong WHERE giam_khao_id=?', req.u.id) });
 });
 
 app.put('/api/toi/mat-khau', can(), (req, res) => {
@@ -245,7 +241,7 @@ app.get('/api/thong-ke', can('ADMIN'), (req, res) => {
     cuoc_thi: dem('SELECT COUNT(*) n FROM cuoc_thi'),
     tai_khoan: dem("SELECT COUNT(*) n FROM nguoi_dung WHERE trang_thai='ACTIVE'"),
     thi_sinh: dem("SELECT COUNT(DISTINCT t.nguoi_dung_id) n FROM thanh_vien t JOIN ho_so_dang_ky h ON h.id=t.ho_so_id WHERE h.trang_thai='DA_DUYET'"),
-    khieu_nai_cho: dem("SELECT COUNT(*) n FROM don_khieu_nai WHERE trang_thai IN ('MOI_GUI','DANG_XU_LY')"),
+    khieu_nai_cho: dem("SELECT COUNT(*) n FROM don_khieu_nai WHERE trang_thai IN ('MOI_GUI','DANG_CHAM_LAI')"),
     ho_so: q('SELECT trang_thai, COUNT(*) n FROM ho_so_dang_ky GROUP BY trang_thai'),
     theo_trang_thai: q('SELECT trang_thai, COUNT(*) n FROM cuoc_thi GROUP BY trang_thai'),
   });
@@ -268,7 +264,7 @@ app.get('/api/can-bo', can('CAN_BO'), (req, res) =>
 // ----- Cuộc thi -----
 app.get('/api/cuoc-thi', (req, res) => {
   const uid = req.u?.id || 0;
-  res.json(q(`SELECT c.*, EXISTS (SELECT 1 FROM vai_tro_cuoc_thi v WHERE v.cuoc_thi_id=c.id AND v.nguoi_dung_id=? AND v.vai_tro='BTC') la_btc
+  res.json(q(`SELECT c.*, EXISTS (SELECT 1 FROM ban_to_chuc v WHERE v.cuoc_thi_id=c.id AND v.nguoi_dung_id=?) la_btc
               FROM cuoc_thi c ORDER BY c.bat_dau DESC`, uid).filter(c => c.trang_thai !== 'BAN_NHAP' || c.la_btc));
 });
 
@@ -277,7 +273,6 @@ app.get('/api/cuoc-thi/:id', (req, res) => {
   c.la_btc = laBTC(req.u, c.id);
   if (c.trang_thai === 'BAN_NHAP' && !c.la_btc) throw loi(404, 'Không tìm thấy cuộc thi');
   c.tieu_chi = q('SELECT id, ten, diem_toi_da FROM tieu_chi WHERE cuoc_thi_id=? ORDER BY id', c.id);
-  c.co_tich_hop = !!q1('SELECT 1 FROM he_thong_ngoai WHERE cuoc_thi_id=?', c.id);
   res.json(c);
 });
 
@@ -287,7 +282,7 @@ app.post('/api/cuoc-thi', can('CAN_BO'), (req, res) => {
     const id = run(`INSERT INTO cuoc_thi (ten, loai_hinh, hinh_thuc, so_tv_toi_da, mo_ta, the_le, han_dang_ky, bat_dau, ket_thuc, han_phuc_khao, nguoi_tao, created_at)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`, c.ten, c.loai_hinh, c.hinh_thuc, c.so_tv_toi_da, c.mo_ta, c.the_le,
       c.han_dang_ky, c.bat_dau, c.ket_thuc, c.han_phuc_khao, req.u.id, now()).lastInsertRowid;
-    run("INSERT INTO vai_tro_cuoc_thi VALUES (?,?,'BTC')", id, req.u.id);
+    run('INSERT INTO ban_to_chuc VALUES (?,?)', id, req.u.id);
     luuTieuChi(id, req.body.tieu_chi);
     ghiNhatKy(req.u.id, 'TAO_CUOC_THI', 'cuoc_thi', id, null, c.ten);
     return id;
@@ -396,11 +391,12 @@ const hoSoCuaToi = uid => q(`SELECT h.*, c.ten ten_cuoc_thi, c.trang_thai trang_
 });
 app.get('/api/toi/ho-so', can(), (req, res) => res.json(hoSoCuaToi(req.u.id)));
 
-app.put('/api/ho-so/:id', can(), (req, res) => { // sinh viên bổ sung hồ sơ
+app.put('/api/ho-so/:id', can(), (req, res) => { // trưởng nhóm sửa hồ sơ khi còn chờ duyệt và còn hạn đăng ký
   const h = layHoSo(req.params.id), b = req.body;
   ycTruongNhom(req, h);
-  if (h.trang_thai !== 'CAN_BO_SUNG') throw loi(409, 'Hồ sơ không ở trạng thái cần bổ sung');
-  run("UPDATE ho_so_dang_ky SET de_tai=?, gvhd=?, sdt=?, tep_minh_chung=COALESCE(?, tep_minh_chung), trang_thai='CHO_DUYET', updated_at=? WHERE id=?",
+  if (h.trang_thai !== 'CHO_DUYET' || layCuocThi(h.cuoc_thi_id).trang_thai !== 'MO_DANG_KY')
+    throw loi(409, 'Chỉ sửa được hồ sơ đang chờ duyệt khi còn hạn đăng ký');
+  run("UPDATE ho_so_dang_ky SET de_tai=?, gvhd=?, sdt=?, tep_minh_chung=COALESCE(?, tep_minh_chung), updated_at=? WHERE id=?",
     tuyChon(b.de_tai, 500), tuyChon(b.gvhd, 100), tuyChon(b.sdt, 20), tenTep(b.tep_minh_chung), now(), h.id);
   res.json({ ok: true });
 });
@@ -408,7 +404,7 @@ app.put('/api/ho-so/:id', can(), (req, res) => { // sinh viên bổ sung hồ s�
 app.post('/api/ho-so/:id/rut', can(), (req, res) => {
   const h = layHoSo(req.params.id), c = layCuocThi(h.cuoc_thi_id);
   ycTruongNhom(req, h);
-  const duoc = ['CHO_DUYET', 'CAN_BO_SUNG'].includes(h.trang_thai) || (h.trang_thai === 'DA_DUYET' && c.trang_thai === 'MO_DANG_KY');
+  const duoc = h.trang_thai === 'CHO_DUYET' || (h.trang_thai === 'DA_DUYET' && c.trang_thai === 'MO_DANG_KY');
   if (!duoc) throw loi(409, 'Không thể rút hồ sơ ở giai đoạn này');
   run("UPDATE ho_so_dang_ky SET trang_thai='DA_RUT', updated_at=? WHERE id=?", now(), h.id);
   res.json({ ok: true });
@@ -433,11 +429,10 @@ app.get('/api/cuoc-thi/:id/ho-so', can(), (req, res) => {
 });
 
 function duyetHoSo(req, h, quyetDinh, lyDo) {
-  if (!['CHO_DUYET', 'CAN_BO_SUNG'].includes(h.trang_thai)) throw loi(409, 'Hồ sơ đã được xử lý');
-  if (!['DA_DUYET', 'TU_CHOI', 'CAN_BO_SUNG'].includes(quyetDinh)) throw loi(400, 'Quyết định không hợp lệ');
-  if (quyetDinh !== 'DA_DUYET' && !lyDo) throw loi(400, 'Phải ghi lý do khi từ chối hoặc yêu cầu bổ sung');
+  if (h.trang_thai !== 'CHO_DUYET') throw loi(409, 'Hồ sơ đã được xử lý');
+  if (!['DA_DUYET', 'TU_CHOI'].includes(quyetDinh)) throw loi(400, 'Quyết định không hợp lệ');
+  if (quyetDinh === 'TU_CHOI' && !lyDo) throw loi(400, 'Phải ghi lý do khi từ chối');
   const c = layCuocThi(h.cuoc_thi_id);
-  if (quyetDinh === 'CAN_BO_SUNG' && c.trang_thai !== 'MO_DANG_KY') throw loi(409, 'Đã hết hạn đăng ký, không thể yêu cầu bổ sung');
   if (['DA_KHOA', 'DA_HUY', 'DA_CONG_BO'].includes(c.trang_thai)) throw loi(409, 'Cuộc thi đã kết thúc');
   run('UPDATE ho_so_dang_ky SET trang_thai=?, ly_do_tu_choi=?, nguoi_duyet=?, updated_at=? WHERE id=?', quyetDinh, lyDo, req.u.id, now(), h.id);
   ghiNhatKy(req.u.id, 'DUYET_HO_SO', 'ho_so_dang_ky', h.id, h.trang_thai, quyetDinh, lyDo);
@@ -462,7 +457,7 @@ app.post('/api/cuoc-thi/:id/duyet-nhanh', can(), (req, res) => {
 // ----- Phân công giám khảo -----
 app.get('/api/cuoc-thi/:id/bai-thi', can(), (req, res) => {
   ycBTC(req, req.params.id);
-  res.json(q(`SELECT b.id, b.duong_dan_tep, b.ma_ngoai, b.nop_luc, h.id ho_so_id, h.de_tai,
+  res.json(q(`SELECT b.id, b.duong_dan_tep, b.nop_luc, h.id ho_so_id, h.de_tai,
       COALESCE(h.ten_doi, (SELECT n.ho_ten FROM thanh_vien t JOIN nguoi_dung n ON n.id=t.nguoi_dung_id WHERE t.ho_so_id=h.id AND t.la_truong_nhom=1)) ten
     FROM bai_thi b JOIN ho_so_dang_ky h ON h.id=b.ho_so_id WHERE h.cuoc_thi_id=? AND h.trang_thai='DA_DUYET' ORDER BY b.id`, req.params.id)
     .map(b => ({ ...b, giam_khao: q(`SELECT n.id, n.ho_ten, p.da_gui_diem FROM phan_cong p JOIN nguoi_dung n ON n.id=p.giam_khao_id WHERE p.bai_thi_id=?`, b.id) })));
@@ -487,7 +482,6 @@ app.put('/api/bai-thi/:id/phan-cong', can(), (req, res) => {
     }
     for (const id of ids) {
       run('INSERT OR IGNORE INTO phan_cong (bai_thi_id, giam_khao_id, created_at) VALUES (?,?,?)', b.id, id, now());
-      run("INSERT OR IGNORE INTO vai_tro_cuoc_thi VALUES (?,?,'BGK')", b.cuoc_thi_id, id);
     }
     ghiNhatKy(req.u.id, 'PHAN_CONG', 'bai_thi', b.id, null, ids);
   });
@@ -528,49 +522,20 @@ app.put('/api/phan-cong/:id/diem', can('CAN_BO'), (req, res) => {
       if (v === undefined || v === null || v === '') { if (gui) throw loi(400, `Chưa nhập điểm tiêu chí "${t.ten}"`); continue; }
       const d = Number(v);
       if (!Number.isFinite(d) || d < 0 || d > t.diem_toi_da) throw loi(400, `Điểm "${t.ten}" phải từ 0 đến ${t.diem_toi_da}`);
-      run(`INSERT INTO diem_so (bai_thi_id, tieu_chi_id, phan_cong_id, nguon, diem, created_at) VALUES (?,?,?,'BGK',?,?)
+      run(`INSERT INTO diem_so (bai_thi_id, tieu_chi_id, phan_cong_id, diem, created_at) VALUES (?,?,?,?,?)
            ON CONFLICT (phan_cong_id, tieu_chi_id) DO UPDATE SET diem=excluded.diem`, p.bai_thi_id, t.id, p.id, lamTron(d), now());
     }
     run('UPDATE phan_cong SET nhan_xet=?, da_gui_diem=? WHERE id=?', tuyChon(req.body.nhan_xet), gui, p.id);
-    if (gui) ghiNhatKy(req.u.id, 'GUI_DIEM', 'phan_cong', p.id, cu, q('SELECT tieu_chi_id, diem FROM diem_so WHERE phan_cong_id=?', p.id));
-  });
-  res.json({ ok: true });
-});
-
-// ----- Tích hợp hệ thống thi ngoài -----
-app.put('/api/cuoc-thi/:id/tich-hop', can(), (req, res) => {
-  ycBTC(req, req.params.id);
-  const key = crypto.randomBytes(24).toString('hex'); // chỉ trả về một lần, CSDL chỉ lưu hash
-  run(`INSERT INTO he_thong_ngoai (cuoc_thi_id, loai, api_key_hash) VALUES (?,?,?)
-       ON CONFLICT (cuoc_thi_id) DO UPDATE SET loai=excluded.loai, api_key_hash=excluded.api_key_hash`,
-    req.params.id, tuyChon(req.body.loai, 50) || 'KHAC', sha256(key));
-  ghiNhatKy(req.u.id, 'CAP_API_KEY', 'cuoc_thi', Number(req.params.id));
-  res.json({ api_key: key });
-});
-
-// Hệ thống ngoài đẩy điểm: header X-API-Key, body { ma_giao_dich, mssv, diem, tieu_chi_id? }
-app.post('/api/tich-hop/diem', (req, res) => {
-  const ht = q1('SELECT * FROM he_thong_ngoai WHERE api_key_hash=?', sha256(String(req.headers['x-api-key'] || '')));
-  if (!ht) throw loi(401, 'API key không hợp lệ');
-  const b = req.body, ma = chuoi(b.ma_giao_dich, 'ma_giao_dich', 100);
-  if (q1('SELECT 1 FROM diem_so WHERE ma_giao_dich=?', ma)) return res.json({ ok: true, trung_lap: true }); // idempotent
-  const h = q1(`SELECT h.id FROM ho_so_dang_ky h JOIN thanh_vien t ON t.ho_so_id=h.id JOIN nguoi_dung n ON n.id=t.nguoi_dung_id
-                WHERE h.cuoc_thi_id=? AND h.trang_thai='DA_DUYET' AND n.mssv=?`, ht.cuoc_thi_id, String(b.mssv || ''));
-  if (!h) throw loi(422, 'Thí sinh không có trong danh sách đã duyệt');
-  const tc = b.tieu_chi_id ? q1('SELECT * FROM tieu_chi WHERE id=? AND cuoc_thi_id=?', b.tieu_chi_id, ht.cuoc_thi_id)
-    : q1('SELECT * FROM tieu_chi WHERE cuoc_thi_id=? ORDER BY id LIMIT 1', ht.cuoc_thi_id);
-  const d = Number(b.diem);
-  if (!tc) throw loi(422, 'Tiêu chí không thuộc cuộc thi');
-  if (!Number.isFinite(d) || d < 0 || d > tc.diem_toi_da) throw loi(422, `Điểm phải từ 0 đến ${tc.diem_toi_da}`);
-  giaoDich(() => {
-    let bai = q1('SELECT id FROM bai_thi WHERE ho_so_id=?', h.id)?.id;
-    if (!bai) bai = run('INSERT INTO bai_thi (ho_so_id, ma_ngoai, nop_luc) VALUES (?,?,?)', h.id, String(b.mssv), now()).lastInsertRowid;
-    const c = layCuocThi(ht.cuoc_thi_id);
-    if (c.trang_thai !== 'DANG_THI' && !duocSuaDiem(bai)) throw loi(409, 'Cuộc thi không trong giai đoạn nhận điểm');
-    const cu = q1("SELECT id, diem FROM diem_so WHERE bai_thi_id=? AND tieu_chi_id=? AND nguon='HE_THONG_NGOAI'", bai, tc.id);
-    if (cu) run('UPDATE diem_so SET diem=?, ma_giao_dich=? WHERE id=?', lamTron(d), ma, cu.id);
-    else run("INSERT INTO diem_so (bai_thi_id, tieu_chi_id, nguon, ma_giao_dich, diem, created_at) VALUES (?,?,'HE_THONG_NGOAI',?,?,?)", bai, tc.id, ma, lamTron(d), now());
-    ghiNhatKy(null, 'NHAN_DIEM_NGOAI', 'bai_thi', bai, cu?.diem, lamTron(d), ma);
+    if (!gui) return;
+    ghiNhatKy(req.u.id, 'GUI_DIEM', 'phan_cong', p.id, cu, q('SELECT tieu_chi_id, diem FROM diem_so WHERE phan_cong_id=?', p.id));
+    // Phúc khảo: giám khảo cuối cùng gửi lại điểm thì cập nhật kết quả và đóng đơn
+    const don = q1("SELECT id FROM don_khieu_nai WHERE bai_thi_id=? AND trang_thai='DANG_CHAM_LAI'", p.bai_thi_id);
+    if (!don || q1('SELECT 1 FROM phan_cong WHERE bai_thi_id=? AND da_gui_diem=0', p.bai_thi_id)) return;
+    const kqCu = q1('SELECT k.tong_diem, k.xep_hang FROM ket_qua k JOIN bai_thi b ON b.ho_so_id=k.ho_so_id WHERE b.id=?', p.bai_thi_id);
+    tongHop(p.cuoc_thi_id);
+    run("UPDATE don_khieu_nai SET trang_thai='DA_CHAM_LAI', xu_ly_luc=? WHERE id=?", now(), don.id);
+    ghiNhatKy(req.u.id, 'XONG_CHAM_LAI', 'don_khieu_nai', don.id, kqCu,
+      q1('SELECT k.tong_diem, k.xep_hang FROM ket_qua k JOIN bai_thi b ON b.ho_so_id=k.ho_so_id WHERE b.id=?', p.bai_thi_id));
   });
   res.json({ ok: true });
 });
@@ -582,21 +547,6 @@ app.post('/api/cuoc-thi/:id/tong-hop', can(), (req, res) => {
   if (c.trang_thai !== 'DANG_CHAM') throw loi(409, 'Chỉ tổng hợp khi cuộc thi đang ở giai đoạn chấm');
   giaoDich(() => tongHop(c.id));
   res.json({ chua_cham: baiChuaCham(c.id).length, ket_qua: bangKetQua(c.id) });
-});
-
-app.put('/api/ket-qua/:hoSoId/diem-cong', can(), (req, res) => {
-  const h = layHoSo(req.params.hoSoId), c = layCuocThi(h.cuoc_thi_id), d = Number(req.body.diem_cong);
-  ycBTC(req, c.id);
-  if (c.trang_thai !== 'DANG_CHAM') throw loi(409, 'Chỉ nhập điểm cộng trước khi công bố');
-  if (!Number.isFinite(d) || d < 0 || d > 10) throw loi(400, 'Điểm cộng phải từ 0 đến 10');
-  const k = q1('SELECT diem_cong FROM ket_qua WHERE ho_so_id=?', h.id);
-  if (!k) throw loi(409, 'Hãy tổng hợp điểm trước');
-  giaoDich(() => {
-    run('UPDATE ket_qua SET diem_cong=? WHERE ho_so_id=?', lamTron(d), h.id);
-    tongHop(c.id);
-    ghiNhatKy(req.u.id, 'DIEM_CONG', 'ket_qua', h.id, k.diem_cong, lamTron(d), tuyChon(req.body.ly_do, 500));
-  });
-  res.json({ ok: true });
 });
 
 app.get('/api/cuoc-thi/:id/ket-qua', (req, res) => {
@@ -625,7 +575,7 @@ app.post('/api/cuoc-thi/:id/chot-so', can(), (req, res) => {
   if (c.trang_thai !== 'DA_CONG_BO') throw loi(409, 'Chỉ chốt sổ sau khi đã công bố kết quả');
   if (c.han_phuc_khao && c.han_phuc_khao > now()) throw loi(409, 'Chưa hết hạn phúc khảo');
   const n = q1(`SELECT COUNT(*) n FROM don_khieu_nai k JOIN bai_thi b ON b.id=k.bai_thi_id JOIN ho_so_dang_ky h ON h.id=b.ho_so_id
-                WHERE h.cuoc_thi_id=? AND k.trang_thai IN ('MOI_GUI','DANG_XU_LY')`, c.id).n;
+                WHERE h.cuoc_thi_id=? AND k.trang_thai IN ('MOI_GUI','DANG_CHAM_LAI')`, c.id).n;
   if (n) throw loi(409, `Còn ${n} đơn phúc khảo chưa xử lý xong`);
   run("UPDATE cuoc_thi SET trang_thai='DA_KHOA' WHERE id=?", c.id);
   ghiNhatKy(req.u.id, 'CHOT_SO', 'cuoc_thi', c.id, 'DA_CONG_BO', 'DA_KHOA');
@@ -663,42 +613,17 @@ const layDon = (req) => {
   return k;
 };
 
-// Tiếp nhận: mở lại quyền chấm cho giám khảo của bài, chụp lại điểm cũ để khôi phục nếu bác bỏ
-app.post('/api/khieu-nai/:id/tiep-nhan', can(), (req, res) => {
-  const k = layDon(req);
-  if (k.trang_thai !== 'MOI_GUI') throw loi(409, 'Đơn đã được tiếp nhận hoặc xử lý');
-  giaoDich(() => {
-    const chup = {
-      diem: q('SELECT bai_thi_id, tieu_chi_id, phan_cong_id, nguon, ma_giao_dich, diem, created_at FROM diem_so WHERE bai_thi_id=?', k.bai_thi_id),
-      phan_cong: q('SELECT id, nhan_xet FROM phan_cong WHERE bai_thi_id=?', k.bai_thi_id),
-    };
-    run("UPDATE don_khieu_nai SET trang_thai='DANG_XU_LY', diem_cu=?, nguoi_xu_ly=? WHERE id=?", JSON.stringify(chup), req.u.id, k.id);
-    run('UPDATE phan_cong SET da_gui_diem=0 WHERE bai_thi_id=?', k.bai_thi_id);
-  });
-  res.json({ ok: true });
-});
-
-app.post('/api/khieu-nai/:id/quyet-dinh', can(), (req, res) => {
-  const k = layDon(req), chapNhan = !!req.body.chap_nhan, phanHoi = tuyChon(req.body.phan_hoi, 2000);
-  if (!['MOI_GUI', 'DANG_XU_LY'].includes(k.trang_thai)) throw loi(409, 'Đơn đã được xử lý');
+// BTC xử lý đơn: bác bỏ hoặc cho chấm lại. Chấm lại xong, kết quả tự cập nhật (xem phần gửi điểm).
+app.post('/api/khieu-nai/:id/xu-ly', can(), (req, res) => {
+  const k = layDon(req), chamLai = !!req.body.cham_lai, phanHoi = tuyChon(req.body.phan_hoi, 2000);
+  if (k.trang_thai !== 'MOI_GUI') throw loi(409, 'Đơn đã được xử lý');
   if (!phanHoi) throw loi(400, 'Phải ghi nội dung phản hồi cho sinh viên');
+  if (chamLai && !q1('SELECT 1 FROM phan_cong WHERE bai_thi_id=?', k.bai_thi_id)) throw loi(409, 'Bài chưa có giám khảo để chấm lại');
   giaoDich(() => {
-    const cu = q1('SELECT tong_diem, xep_hang FROM ket_qua WHERE ho_so_id=?', k.ho_so_id);
-    if (chapNhan) {
-      if (k.trang_thai !== 'DANG_XU_LY') throw loi(409, 'Phải tiếp nhận và cho chấm lại trước khi chấp nhận');
-      if (q1('SELECT 1 FROM phan_cong WHERE bai_thi_id=? AND da_gui_diem=0', k.bai_thi_id)) throw loi(409, 'Giám khảo chưa gửi lại điểm phúc khảo');
-      tongHop(k.cuoc_thi_id);
-    } else if (k.trang_thai === 'DANG_XU_LY') { // bác bỏ: trả điểm về như lúc tiếp nhận
-      const chup = JSON.parse(k.diem_cu);
-      run('DELETE FROM diem_so WHERE bai_thi_id=?', k.bai_thi_id);
-      for (const d of chup.diem) run('INSERT INTO diem_so (bai_thi_id, tieu_chi_id, phan_cong_id, nguon, ma_giao_dich, diem, created_at) VALUES (?,?,?,?,?,?,?)',
-        d.bai_thi_id, d.tieu_chi_id, d.phan_cong_id, d.nguon, d.ma_giao_dich, d.diem, d.created_at);
-      for (const p of chup.phan_cong) run('UPDATE phan_cong SET da_gui_diem=1, nhan_xet=? WHERE id=?', p.nhan_xet, p.id);
-    }
     run('UPDATE don_khieu_nai SET trang_thai=?, phan_hoi=?, nguoi_xu_ly=?, xu_ly_luc=? WHERE id=?',
-      chapNhan ? 'CHAP_NHAN' : 'BAC_BO', phanHoi, req.u.id, now(), k.id);
-    ghiNhatKy(req.u.id, chapNhan ? 'CHAP_NHAN_PHUC_KHAO' : 'BAC_BO_PHUC_KHAO', 'don_khieu_nai', k.id,
-      cu, q1('SELECT tong_diem, xep_hang FROM ket_qua WHERE ho_so_id=?', k.ho_so_id), phanHoi);
+      chamLai ? 'DANG_CHAM_LAI' : 'BAC_BO', phanHoi, req.u.id, now(), k.id);
+    if (chamLai) run('UPDATE phan_cong SET da_gui_diem=0 WHERE bai_thi_id=?', k.bai_thi_id);
+    ghiNhatKy(req.u.id, chamLai ? 'CHO_CHAM_LAI' : 'BAC_BO_PHUC_KHAO', 'don_khieu_nai', k.id, null, null, phanHoi);
   });
   res.json({ ok: true });
 });
@@ -712,15 +637,15 @@ app.post('/api/khieu-nai/:id/quyet-dinh', can(), (req, res) => {
 
 const TT_CT = { MO_DANG_KY: 'Đang mở đăng ký', DONG_DANG_KY: 'Đã đóng đăng ký, chờ thi', DANG_THI: 'Đang thi', DANG_CHAM: 'Đang chấm',
   DA_CONG_BO: 'Đã công bố kết quả, đang nhận phúc khảo', DA_KHOA: 'Đã chốt điểm' };
-const TT_HS = { CHO_DUYET: 'Chờ duyệt', CAN_BO_SUNG: 'Cần bổ sung', DA_DUYET: 'Đã duyệt', TU_CHOI: 'Bị từ chối', DA_RUT: 'Đã rút' };
-const TT_KN = { MOI_GUI: 'Mới gửi, chờ tiếp nhận', DANG_XU_LY: 'Đang chấm lại', CHAP_NHAN: 'Được chấp nhận', BAC_BO: 'Bị bác bỏ' };
+const TT_HS = { CHO_DUYET: 'Chờ duyệt', DA_DUYET: 'Đã duyệt', TU_CHOI: 'Bị từ chối', DA_RUT: 'Đã rút' };
+const TT_KN = { MOI_GUI: 'Mới gửi, chờ Ban tổ chức xử lý', DANG_CHAM_LAI: 'Đang chấm lại', DA_CHAM_LAI: 'Đã chấm lại, kết quả đã cập nhật', BAC_BO: 'Bị bác bỏ' };
 const LH = { CTF: 'CTF', NCKH: 'Nghiên cứu khoa học', OLYMPIC: 'Olympic / học thuật', PHONG_TRAO: 'Phong trào' };
 const gio = s => (s ? `${s.slice(11, 16)} ${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : 'không có');
 
 const HUONG_DAN = `Cách dùng hệ thống:
 - Xem cuộc thi: menu "Trang chủ". Xem bảng xếp hạng: menu "Kết quả và Thành tích".
 - Đăng ký: ở Trang chủ chọn cuộc thi đang mở đăng ký, bấm "Đăng ký", điền biểu mẫu. Thi đội thì nhập mã sinh viên các thành viên, cách nhau dấu phẩy. Người gửi là trưởng nhóm.
-- Theo dõi hồ sơ, nộp bài, bổ sung hoặc rút hồ sơ: bấm biểu tượng tài khoản góc phải để vào trang cá nhân.
+- Theo dõi hồ sơ, nộp bài, sửa hồ sơ (khi đang chờ duyệt và còn hạn đăng ký) hoặc rút hồ sơ: bấm biểu tượng tài khoản góc phải để vào trang cá nhân.
 - Phúc khảo: ở trang cá nhân, mục "Kết quả của tôi", bấm "Phúc khảo". Chỉ được khi cuộc thi đã công bố và còn hạn phúc khảo; mỗi bài chỉ phúc khảo một lần.
 - Ban tổ chức: menu "Quản lý cuộc thi". Giám khảo: menu "Chấm điểm".`;
 
@@ -746,17 +671,17 @@ function dungNguCanh(u) {
     const hs = hoSoCuaToi(u.id);
     phan.push('## Hồ sơ của người đang hỏi', ...(hs.length ? hs.map(h => [
       `### ${h.ten_cuoc_thi}${h.ten_doi ? ` – đội ${h.ten_doi}` : ''}`,
-      `- Trạng thái hồ sơ: ${TT_HS[h.trang_thai]}${['TU_CHOI', 'CAN_BO_SUNG'].includes(h.trang_thai) && h.ly_do_tu_choi ? `. Lý do của Ban tổ chức: ${h.ly_do_tu_choi}` : ''}.`,
+      `- Trạng thái hồ sơ: ${TT_HS[h.trang_thai]}${h.trang_thai === 'TU_CHOI' && h.ly_do_tu_choi ? `. Lý do của Ban tổ chức: ${h.ly_do_tu_choi}` : ''}.`,
       `- Vai trò: ${h.la_truong_nhom ? 'trưởng nhóm' : 'thành viên'}. Thành viên: ${h.thanh_vien.map(t => `${t.ho_ten} (${t.mssv})`).join(', ')}.`,
       `- Đề tài: ${h.de_tai || 'không có'}. Giảng viên hướng dẫn: ${h.gvhd || 'không có'}.`,
       `- Bài dự thi: ${h.bai_thi ? `đã nộp lúc ${gio(h.bai_thi.nop_luc)}` : 'chưa nộp'}.`,
-      `- Kết quả: ${h.ket_qua ? `${h.ket_qua.tong_diem} điểm (điểm chấm ${h.ket_qua.diem_bgk}, điểm cộng ${h.ket_qua.diem_cong}), hạng ${h.ket_qua.xep_hang}${h.ket_qua.giai_thuong ? `, giải ${h.ket_qua.giai_thuong}` : ''}` : 'chưa công bố'}.`,
+      `- Kết quả: ${h.ket_qua ? `${h.ket_qua.tong_diem} điểm, hạng ${h.ket_qua.xep_hang}${h.ket_qua.giai_thuong ? `, giải ${h.ket_qua.giai_thuong}` : ''}` : 'chưa công bố'}.`,
       `- Phúc khảo: ${h.khieu_nai ? `${TT_KN[h.khieu_nai.trang_thai]}${h.khieu_nai.phan_hoi ? `. Phản hồi: ${h.khieu_nai.phan_hoi}` : ''}` : 'chưa gửi'}.`,
     ].join('\n')) : ['Chưa đăng ký cuộc thi nào.']));
   }
 
-  const btc = q(`SELECT c.* FROM cuoc_thi c JOIN vai_tro_cuoc_thi v ON v.cuoc_thi_id=c.id
-                 WHERE v.nguoi_dung_id=? AND v.vai_tro='BTC' ORDER BY c.id DESC`, u.id);
+  const btc = q(`SELECT c.* FROM cuoc_thi c JOIN ban_to_chuc v ON v.cuoc_thi_id=c.id
+                 WHERE v.nguoi_dung_id=? ORDER BY c.id DESC`, u.id);
   if (btc.length) phan.push('## Các cuộc thi người đang hỏi làm Ban tổ chức', ...btc.map(c => {
     const hs = q('SELECT trang_thai, COUNT(*) n FROM ho_so_dang_ky WHERE cuoc_thi_id=? GROUP BY trang_thai', c.id).map(r => `${TT_HS[r.trang_thai]}: ${r.n}`).join(', ') || 'chưa có';
     const gkChua = q1(`SELECT COUNT(DISTINCT p.giam_khao_id) n FROM phan_cong p JOIN bai_thi b ON b.id=p.bai_thi_id
@@ -764,7 +689,7 @@ function dungNguCanh(u) {
     const chuaPhanCong = q1(`SELECT COUNT(*) n FROM bai_thi b JOIN ho_so_dang_ky h ON h.id=b.ho_so_id WHERE h.cuoc_thi_id=? AND h.trang_thai='DA_DUYET'
                              AND NOT EXISTS (SELECT 1 FROM phan_cong p WHERE p.bai_thi_id=b.id)`, c.id).n;
     const don = q1(`SELECT COUNT(*) n FROM don_khieu_nai k JOIN bai_thi b ON b.id=k.bai_thi_id JOIN ho_so_dang_ky h ON h.id=b.ho_so_id
-                    WHERE h.cuoc_thi_id=? AND k.trang_thai IN ('MOI_GUI','DANG_XU_LY')`, c.id).n;
+                    WHERE h.cuoc_thi_id=? AND k.trang_thai IN ('MOI_GUI','DANG_CHAM_LAI')`, c.id).n;
     return `### ${c.ten} (${c.trang_thai === 'BAN_NHAP' ? 'Bản nháp' : TT_CT[c.trang_thai] || c.trang_thai})
 - Hồ sơ: ${hs}.
 - Bài của hồ sơ đã duyệt chưa đủ điểm: ${baiChuaCham(c.id).length}. Bài chưa phân công giám khảo: ${chuaPhanCong}. Giám khảo chưa gửi điểm: ${gkChua}.
