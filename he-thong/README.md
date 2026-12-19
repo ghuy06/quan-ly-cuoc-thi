@@ -21,7 +21,7 @@ Tài khoản mẫu (mật khẩu chung nằm ở đầu tệp `seed.js`):
 | admin@kma.local | Quản trị viên |
 | btc@kma.local | Cán bộ, Ban tổ chức của 4 cuộc thi mẫu |
 | gk1, gk2, gk3 @kma.local | Cán bộ, giám khảo |
-| sv1 … sv6 @kma.local | Sinh viên AT200301 … AT200306 |
+| at200301 … at200309 | Sinh viên; tài khoản và mật khẩu đều là mã SV viết thường (đăng nhập bằng sv1 … sv9 @kma.local cũng được) |
 
 Kiểm thử trọn luồng nghiệp vụ: `npm test`.
 

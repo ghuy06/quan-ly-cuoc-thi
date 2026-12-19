@@ -44,7 +44,7 @@ const ngu = ms => new Promise(r => setTimeout(r, ms));
   await gui('Emulation.setDeviceMetricsOverride', { width: 1366, height: 860, deviceScaleFactor: 1.5, mobile: false });
   await gui('Page.navigate', { url: 'http://localhost:3000/' });
   await ngu(1200);
-  const vao = ten => js(ten ? `token = (await api('POST', '/dang-nhap', { email: '${ten}@kma.local', mat_khau: '${MK}' })).token; toi = await api('GET', '/toi');` : 'token = toi = null;');
+  const vao = ten => js(ten ? `token = (await api('POST', '/dang-nhap', { email: '${ten}@kma.local', mat_khau: '${ten.startsWith('sv') ? 'at20030' + ten.slice(2) : MK}' })).token; toi = await api('GET', '/toi');` : 'token = toi = null;');
   const di = async (hash, sau = '') => { await js(`dongModal(); location.hash = '${hash}'; await ve(); ${sau}`); await ngu(500); await js('scrollTo(0, 0)'); };
   const chup = async (ten, nguoi, hash, sau) => { if (nguoi !== undefined) await vao(nguoi); await di(hash, sau); await luu(ten); };
 

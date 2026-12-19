@@ -1,6 +1,7 @@
 'use strict';
 // Nạp dữ liệu mẫu để trình diễn: node seed.js (chỉ chạy khi CSDL còn trống).
-// Tài khoản mẫu đều dùng mật khẩu MAT_KHAU bên dưới. Đổi mật khẩu trước khi dùng thật.
+// Sinh viên mẫu: tài khoản và mật khẩu đều là mã sinh viên viết thường (vd at200301).
+// Admin và cán bộ dùng MAT_KHAU bên dưới. Đổi mật khẩu trước khi dùng thật.
 const { app, bamMatKhau, now, run, q1 } = require('./server');
 const MAT_KHAU = process.env.SEED_PASSWORD || 'Kma@2026demo'; // máy chủ thật: đặt SEED_PASSWORD
 
@@ -15,12 +16,18 @@ const MAT_KHAU = process.env.SEED_PASSWORD || 'Kma@2026demo'; // máy chủ th�
     return d;
   };
   run("INSERT INTO nguoi_dung (ho_ten, email, mat_khau_hash, loai, created_at) VALUES ('Quản trị viên','admin@kma.local',?,'ADMIN',?)", bamMatKhau(MAT_KHAU), now());
-  const dn = async e => (await goi('POST', '/dang-nhap', null, { email: e + '@kma.local', mat_khau: MAT_KHAU })).token;
+  const mk = {}; // mật khẩu theo tài khoản
+  const dn = async e => (await goi('POST', '/dang-nhap', null, { email: e + '@kma.local', mat_khau: mk[e] || MAT_KHAU })).token;
   const admin = await dn('admin');
   const nd = [['Ban tổ chức A', 'btc', 'CAN_BO'], ['TS. Trần Trọng T', 'gk1', 'CAN_BO'], ['TS. Lê Thị M', 'gk2', 'CAN_BO'], ['ThS. Vũ Quang P', 'gk3', 'CAN_BO'],
-    ...['A', 'B', 'C', 'D', 'E', 'F'].map((x, i) => [`Nguyễn Văn ${x}`, `sv${i + 1}`, 'SINH_VIEN', `AT20030${i + 1}`])];
+    ...['A', 'B', 'C', 'D', 'E', 'F'].map((x, i) => [`Nguyễn Văn ${x}`, `sv${i + 1}`, 'SINH_VIEN', `AT20030${i + 1}`]),
+    // tài khoản sinh viên trống (chưa đăng ký cuộc thi nào) để tự thử đăng ký
+    ['Trần Thị Hoa', 'sv7', 'SINH_VIEN', 'AT200307'], ['Lê Minh Khoa', 'sv8', 'SINH_VIEN', 'AT200308'], ['Phạm Thu Trang', 'sv9', 'SINH_VIEN', 'AT200309']];
   const id = {};
-  for (const [ho_ten, ten, loai, mssv] of nd) id[ten] = (await goi('POST', '/nguoi-dung', admin, { ho_ten, email: ten + '@kma.local', loai, mssv, mat_khau: MAT_KHAU })).id;
+  for (const [ho_ten, ten, loai, mssv] of nd) {
+    mk[ten] = loai === 'SINH_VIEN' ? mssv.toLowerCase() : MAT_KHAU;
+    id[ten] = (await goi('POST', '/nguoi-dung', admin, { ho_ten, email: ten + '@kma.local', loai, mssv, mat_khau: mk[ten] })).id;
+  }
   const tk = {};
   for (const [, ten] of nd) tk[ten] = await dn(ten);
 
@@ -68,5 +75,18 @@ const MAT_KHAU = process.env.SEED_PASSWORD || 'Kma@2026demo'; // máy chủ th�
   // Lùi mốc thời gian của hai cuộc thi đã diễn ra cho giống thực tế
   run('UPDATE cuoc_thi SET han_dang_ky=?, bat_dau=?, ket_thuc=? WHERE id IN (?,?)', ngay(-10) + ':00', ngay(-5) + ':00', ngay(-4) + ':00', c3, c4);
   sv.close();
-  console.log('Đã nạp dữ liệu mẫu. Tài khoản: admin, btc, gk1..gk3, sv1..sv6 (@kma.local); mật khẩu xem trong seed.js.');
+  // Danh sách sinh viên (tệp ds-sinh-vien.csv: mssv, họ tên, mật khẩu đã băm): tài khoản và mật khẩu = mã SV viết thường
+  const tepDS = require('path').join(__dirname, 'ds-sinh-vien.csv');
+  if (require('fs').existsSync(tepDS)) {
+    let n = 0;
+    for (const dong of require('fs').readFileSync(tepDS, 'utf8').split(/\r?\n/).slice(1)) {
+      const [ma, ten, hash] = dong.split(','), mssv = ma?.trim().toUpperCase();
+      if (!mssv || !ten || q1('SELECT 1 FROM nguoi_dung WHERE mssv=?', mssv)) continue;
+      run("INSERT INTO nguoi_dung (mssv, ho_ten, email, mat_khau_hash, loai, created_at) VALUES (?,?,?,?,'SINH_VIEN',?)",
+        mssv, ten.trim(), mssv.toLowerCase() + '@kma.local', hash?.trim() || bamMatKhau(mssv.toLowerCase()), now()); // băm sẵn để máy chủ yếu khởi động nhanh
+      n++;
+    }
+    console.log(`Đã thêm ${n} tài khoản sinh viên từ ds-sinh-vien.csv.`);
+  }
+  console.log('Đã nạp dữ liệu mẫu. Tài khoản: admin, btc, gk1..gk3 (@kma.local, mật khẩu xem seed.js); sinh viên at200301..at200309 (mật khẩu = mã SV).');
 })().catch(e => { console.error(e); process.exit(1); });

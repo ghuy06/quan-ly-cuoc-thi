@@ -178,10 +178,10 @@ app.post('/api/dang-nhap', (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase(), mk = String(req.body.mat_khau || '');
   const s = saiMatKhau.get(email);
   if (s && s.n >= 5 && Date.now() - s.t < 300000) throw loi(429, 'Sai mật khẩu quá nhiều lần, thử lại sau 5 phút');
-  const u = q1("SELECT * FROM nguoi_dung WHERE email=? AND trang_thai='ACTIVE'", email);
+  const u = q1("SELECT * FROM nguoi_dung WHERE (email=?1 OR lower(mssv)=?1) AND trang_thai='ACTIVE'", email); // email hoặc mã sinh viên
   if (!u || !dungMatKhau(mk, u.mat_khau_hash)) {
     saiMatKhau.set(email, { n: s && Date.now() - s.t < 300000 ? s.n + 1 : 1, t: Date.now() });
-    throw loi(401, 'Email hoặc mật khẩu không đúng');
+    throw loi(401, 'Tài khoản hoặc mật khẩu không đúng');
   }
   saiMatKhau.delete(email);
   res.json({ token: jwt.sign({ id: u.id }, SECRET, { expiresIn: '8h' }) });

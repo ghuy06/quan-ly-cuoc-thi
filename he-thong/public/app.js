@@ -197,7 +197,7 @@ function guiDangKy(e, id) {
 function veDangNhap() {
   return `<form class="khung-dn" onsubmit="guiDangNhap(event)">
     <h2>ĐĂNG NHẬP</h2>
-    <label>Tài khoản<input name="email" type="email" placeholder="Vui lòng nhập email đăng nhập" required autocomplete="username"></label>
+    <label>Tài khoản<input name="email" placeholder="Mã sinh viên hoặc email" required autocomplete="username"></label>
     <label>Mật khẩu<input name="mat_khau" type="password" placeholder="Vui lòng nhập mật khẩu" required autocomplete="current-password"></label>
     <button class="nut">Đăng nhập</button>
   </form>`;
