@@ -748,7 +748,7 @@ app.post('/api/chat', can(), async (req, res) => {
     if (r.status === 429) throw loi(503, 'Trợ lý đang quá tải hoặc hết lượt miễn phí, vui lòng thử lại sau ít phút');
     if ([401, 403].includes(r.status) || /api.?key/i.test(chiTiet)) throw loi(502, 'Trợ lý chưa có khóa API hợp lệ (biến AI_API_KEY)');
     if (r.status === 404) throw loi(502, 'Không tìm thấy mô hình AI (biến AI_MODEL)');
-    throw loi(502, 'Trợ lý tạm thời không dùng được');
+    throw loi(502, `Trợ lý tạm thời không dùng được (dịch vụ AI trả mã ${r.status}: ${(chiTiet.match(/"message":\s*"([^"]{0,120})/) || [])[1] || ''})`);
   }
   const traLoi = (await r.json().catch(() => null))?.choices?.[0]?.message?.content?.trim();
   if (!traLoi) throw loi(502, 'Trợ lý không trả lời được câu này, hãy hỏi lại cách khác');
