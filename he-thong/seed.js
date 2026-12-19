@@ -3,7 +3,8 @@
 // Sinh viên mẫu: tài khoản và mật khẩu đều là mã sinh viên viết thường (vd at200301).
 // Admin và cán bộ dùng MAT_KHAU bên dưới. Đổi mật khẩu trước khi dùng thật.
 const { app, bamMatKhau, now, run, q1 } = require('./server');
-const MAT_KHAU = process.env.SEED_PASSWORD || 'Kma@2026demo'; // máy chủ thật: đặt SEED_PASSWORD
+const MAT_KHAU = process.env.SEED_PASSWORD || 'Kma@2026demo'; // mật khẩu admin; máy chủ thật: đặt SEED_PASSWORD
+const MK_CAN_BO = process.env.STAFF_PASSWORD || 'Kma@2026demo'; // btc, gk1..gk3: mật khẩu biết trước để nhóm thử
 
 (async () => {
   if (q1('SELECT 1 FROM nguoi_dung')) return console.log('CSDL đã có dữ liệu, bỏ qua.');
@@ -25,7 +26,7 @@ const MAT_KHAU = process.env.SEED_PASSWORD || 'Kma@2026demo'; // máy chủ th�
     ['Trần Thị Hoa', 'sv7', 'SINH_VIEN', 'AT200307'], ['Lê Minh Khoa', 'sv8', 'SINH_VIEN', 'AT200308'], ['Phạm Thu Trang', 'sv9', 'SINH_VIEN', 'AT200309']];
   const id = {};
   for (const [ho_ten, ten, loai, mssv] of nd) {
-    mk[ten] = loai === 'SINH_VIEN' ? mssv.toLowerCase() : MAT_KHAU;
+    mk[ten] = loai === 'SINH_VIEN' ? mssv.toLowerCase() : MK_CAN_BO;
     id[ten] = (await goi('POST', '/nguoi-dung', admin, { ho_ten, email: ten + '@kma.local', loai, mssv, mat_khau: mk[ten] })).id;
   }
   const tk = {};

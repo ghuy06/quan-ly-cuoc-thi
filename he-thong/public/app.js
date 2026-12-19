@@ -63,7 +63,7 @@ async function lam(fn, tb) {
   catch (e) { bao(e.message, true); }
 }
 function moModal(tieuDe, html) {
-  $('#modal').innerHTML = `<div class="modal-dau"><h3>${tieuDe}</h3><button onclick="dongModal()" aria-label="Đóng">X</button></div>${html}`;
+  $('#modal').innerHTML = `<div class="modal-dau"><h3 id="ten-modal">${tieuDe}</h3><button onclick="dongModal()" aria-label="Đóng">×</button></div>${html}`;
   $('#nen-modal').hidden = false;
 }
 function dongModal() { $('#nen-modal').hidden = true; }
@@ -78,11 +78,11 @@ function veKhung() {
   if (!$('#tro-ly').hidden) veTroLy(); // đổi tài khoản khi khung trợ lý đang mở
   $('#menu').innerHTML = muc.map(([duong, ten]) => {
     const chon = duong === '#/' ? (h === '' || h === '#/') : h.startsWith(duong.split('/').slice(0, 2).join('/'));
-    return `<a href="${duong}" class="${chon ? 'chon' : ''}">${ten}</a>`;
+    return `<a href="${duong}" class="${chon ? 'chon' : ''}">${duong === '#/' ? '<svg class="icon" aria-hidden="true"><use href="#home"/></svg>' : duong === '#/ket-qua' ? '<svg class="icon" aria-hidden="true"><use href="#cup"/></svg>' : ''}${ten}</a>`;
   }).join('');
   $('#tai-khoan').innerHTML = toi
     ? `<span>Xin chào, ${esc(toi.ho_ten)}</span><a href="#/toi" title="Trang cá nhân"><svg><use href="#avatar"/></svg></a><button class="lk" onclick="dangXuat()">Đăng xuất</button>`
-    : `<a href="#/dang-nhap" class="dn-nho"><svg style="margin:auto"><use href="#avatar"/></svg>Đăng nhập</a>`;
+    : `<a href="#/dang-nhap" class="dn-nho"><svg class="icon" aria-hidden="true"><use href="#login"/></svg>Đăng nhập</a>`;
 }
 function dangXuat() {
   token = toi = null;
@@ -106,25 +106,25 @@ async function veTrangChu() {
   dsCuocThi = await api('GET', '/cuoc-thi');
   const tu = $('#tim').value.trim().toLowerCase();
   const ds = dsCuocThi.filter(c => c.trang_thai !== 'DA_HUY' && c.ten.toLowerCase().includes(tu));
-  if (!ds.length) return `<h1 class="tieu-de">Cuộc thi</h1><p class="phu-de">Không tìm thấy cuộc thi nào phù hợp.</p>`;
+  if (!ds.length) return `<h2 class="tieu-de">Danh sách cuộc thi</h2><div class="trong"><svg class="icon" aria-hidden="true"><use href="#search"/></svg><p>Không tìm thấy cuộc thi nào phù hợp.</p></div>`;
   chiSo = Math.min(chiSo, ds.length - 1);
   const c = ds[chiSo];
   const mauTT = t => (t === 'MO_DANG_KY' ? 'xanh' : ['DA_CONG_BO', 'DA_KHOA'].includes(t) ? 'xam' : 'vang');
   return `
-    <h1 class="tieu-de">Cuộc thi</h1>
-    <p class="phu-de">Chọn một cuộc thi để xem chi tiết và đăng ký tham gia</p>
+    <h2 class="tieu-de">Danh sách cuộc thi <span class="so-luong">${ds.length}</span></h2>
     <div class="luoi-ct">${ds.map((x, i) => `
       <button class="the-ct ${i === chiSo ? 'chon' : ''}" onclick="chonCuocThi(${i}, true)">
-        <span class="anh ${x.loai_hinh}">${esc(LOAI_HINH[x.loai_hinh])}</span>
+        <span class="anh ${x.loai_hinh}" aria-hidden="true"><svg viewBox="0 0 320 138"><use href="#minh-hoa-${x.loai_hinh}"/></svg></span>
+        <span class="loai ${x.loai_hinh}">${esc(LOAI_HINH[x.loai_hinh])}</span>
         <b>${esc(x.ten)}</b>
-        <span><span class="nhan ${mauTT(x.trang_thai)}">${TT_CUOC_THI[x.trang_thai]}</span></span>
-        <small>Hạn đăng ký: ${ngay(x.han_dang_ky)}</small>
+        <small><svg class="icon" aria-hidden="true"><use href="#calendar"/></svg>Hạn đăng ký: ${ngay(x.han_dang_ky)}</small>
+        <span class="duoi-ct"><span class="nhan ${mauTT(x.trang_thai)}">${TT_CUOC_THI[x.trang_thai]}</span><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></span>
       </button>`).join('')}</div>
-    <h1 class="tieu-de" style="margin-bottom:24px">Chi tiết cuộc thi</h1>
+    <h2 class="tieu-de">Chi tiết cuộc thi</h2>
     <div class="xoay">
-      <button onclick="chonCuocThi(${(chiSo - 1 + ds.length) % ds.length})" aria-label="Cuộc thi trước">‹</button>
+      <button onclick="chonCuocThi(${(chiSo - 1 + ds.length) % ds.length})" aria-label="Cuộc thi trước"><svg class="icon" aria-hidden="true"><use href="#prev"/></svg></button>
       <article class="the-lon" id="chi-tiet">
-        <div class="anh ${c.loai_hinh}">${esc(LOAI_HINH[c.loai_hinh])}</div>
+        <div class="anh ${c.loai_hinh}" aria-hidden="true"><svg viewBox="0 0 320 138"><use href="#minh-hoa-${c.loai_hinh}"/></svg></div>
         <div>
           <h2>${esc(c.ten)}</h2>
           <span class="nhan ${mauTT(c.trang_thai)}">${TT_CUOC_THI[c.trang_thai]}</span>
@@ -142,9 +142,9 @@ async function veTrangChu() {
           </div>
         </div>
       </article>
-      <button onclick="chonCuocThi(${(chiSo + 1) % ds.length})" aria-label="Cuộc thi sau">›</button>
-    </div>
-    <p class="dem">${chiSo + 1} / ${ds.length}</p>`;
+      <button onclick="chonCuocThi(${(chiSo + 1) % ds.length})" aria-label="Cuộc thi sau"><svg class="icon" aria-hidden="true"><use href="#next"/></svg></button>
+      <p class="dem">${chiSo + 1} / ${ds.length}</p>
+    </div>`;
 }
 async function chonCuocThi(i, cuon) {
   chiSo = i;
@@ -196,7 +196,7 @@ function guiDangKy(e, id) {
 // ---------- Đăng nhập ----------
 function veDangNhap() {
   return `<form class="khung-dn" onsubmit="guiDangNhap(event)">
-    <h2>ĐĂNG NHẬP</h2>
+    <img src="logo.png" alt="" width="62"><h2>Đăng nhập</h2>
     <label>Tài khoản<input name="email" placeholder="Mã sinh viên hoặc email" required autocomplete="username"></label>
     <label>Mật khẩu<input name="mat_khau" type="password" placeholder="Vui lòng nhập mật khẩu" required autocomplete="current-password"></label>
     <button class="nut">Đăng nhập</button>
@@ -323,17 +323,17 @@ function qlCuocThi(ds) {
   return {
     dau: `<button class="nut do" onclick="moCuocThi()">⊕ Tạo cuộc thi mới</button>`,
     than: `<table class="bang-ke"><tr><th>Tên cuộc thi</th><th>Thời gian</th><th>Trạng thái</th><th></th></tr>
-      ${ds.map(c => `<tr><td>${esc(c.ten)}</td><td style="white-space:nowrap">${ngayGio(c.bat_dau)} –<br>${ngayGio(c.ket_thuc)}</td><td><span class="nhan">${TT_CUOC_THI[c.trang_thai]}</span></td>
+      ${ds.map(c => `<tr><td>${esc(c.ten)}</td><td style="white-space:nowrap">${ngayGio(c.bat_dau)} –<br>${ngayGio(c.ket_thuc)}</td><td><span class="nhan ${c.trang_thai === 'MO_DANG_KY' ? 'xanh' : c.trang_thai === 'DA_HUY' ? 'do' : 'xam'}">${TT_CUOC_THI[c.trang_thai]}</span></td>
         <td><span class="hang" style="justify-content:flex-end;flex-wrap:nowrap;gap:6px">
           <button class="nut nho" ${['BAN_NHAP', 'MO_DANG_KY'].includes(c.trang_thai) ? '' : 'disabled'} onclick="moCuocThi(${c.id})">Chỉnh sửa</button>
           <button class="nut nho" ${TIEP_THEO[c.trang_thai] ? '' : 'disabled'} onclick="doiTrangThai(${c.id})">Đổi trạng thái</button>
-          <button class="nut nho do" ${['BAN_NHAP', 'MO_DANG_KY'].includes(c.trang_thai) ? '' : 'disabled'} onclick="huyCuocThi(${c.id})" title="Hủy cuộc thi" aria-label="Hủy cuộc thi">🗑</button>
+          <button class="nut nho do" ${['BAN_NHAP', 'MO_DANG_KY'].includes(c.trang_thai) ? '' : 'disabled'} onclick="huyCuocThi(${c.id})" title="Hủy cuộc thi" aria-label="Hủy cuộc thi"><svg class="icon" aria-hidden="true"><use href="#trash"/></svg></button>
         </span></td></tr>`).join('') || '<tr><td colspan="4">Chưa có cuộc thi nào.</td></tr>'}</table>`,
   };
 }
 const hangTieuChi = (t = {}) => `<div class="hang tc" style="margin:4px 0"><input class="o" style="flex:1;width:auto" name="tc_ten" placeholder="Tên tiêu chí" value="${esc(t.ten || '')}" required>
   <input class="o" style="width:90px" name="tc_diem" type="number" min="1" max="100" step="0.5" placeholder="Điểm" value="${t.diem_toi_da ?? ''}" required>
-  <button type="button" class="nut nho" onclick="this.parentNode.remove()" aria-label="Xóa tiêu chí">X</button></div>`;
+  <button type="button" class="nut nho" onclick="this.parentNode.remove()" aria-label="Xóa tiêu chí">×</button></div>`;
 async function moCuocThi(id) {
   const c = id ? await api('GET', '/cuoc-thi/' + id) : { tieu_chi: [{}], hinh_thuc: 'CA_NHAN', loai_hinh: 'NCKH', so_tv_toi_da: 3 };
   const khoaTC = id && c.trang_thai !== 'BAN_NHAP';
@@ -427,7 +427,7 @@ async function moPhanCong(id) {
   moModal('Phân công giám khảo', `
     <div class="hai-cot"><div>Mã bài thi:<p>BT${String(b.id).padStart(3, '0')} - ${esc(b.de_tai || '')}</p></div><div>Đội thi / Cá nhân:<p>${esc(b.ten)}</p></div></div>
     <p>Chọn hội đồng giám khảo (có thể chọn nhiều):</p>
-    <div style="border:1px solid #000;padding:12px 28px;min-height:120px">${cb.filter(g => g.id !== toi.id).map(g => `<label style="display:block;margin:4px 0">
+    <div class="chon-hoi-dong">${cb.filter(g => g.id !== toi.id).map(g => `<label style="display:block;margin:4px 0">
       <input type="checkbox" class="chon-gk" value="${g.id}" ${b.giam_khao.some(x => x.id === g.id) ? 'checked' : ''}> ${esc(g.ho_ten)} <span class="mo">(${esc(g.email)})</span></label>`).join('')}</div>
     <p>${b.duong_dan_tep ? `<button class="lk" onclick="taiTep('${b.duong_dan_tep}')">Tải bài dự thi</button>` : ''}</p>
     <p style="text-align:right"><button class="nut do" onclick="luuPhanCong(${id})">Lưu phân công</button></p>`);
@@ -472,7 +472,7 @@ function moDon(id) {
   const k = window.dsDon.find(x => x.id === id), mo = k.trang_thai === 'MOI_GUI';
   moModal(`Chi tiết đơn khiếu nại: PK${String(k.id).padStart(3, '0')}`, `
     <div class="hai-cot"><div>Tên đội / cá nhân:<p>BT${String(k.bai_thi_id).padStart(3, '0')} / ${esc(k.ten)}</p></div><div>Điểm hiện tại:<p>${k.tong_diem ?? ''}</p></div></div>
-    <p>Nội dung khiếu nại (người gửi: ${esc(k.nguoi_gui)}):</p><div style="border:1px solid #000;padding:8px 14px;white-space:pre-wrap">${esc(k.ly_do)}</div>
+    <p>Nội dung khiếu nại (người gửi: ${esc(k.nguoi_gui)}):</p><div class="noi-dung don">${esc(k.ly_do)}</div>
     <p>Minh chứng nộp kèm: ${k.tep_minh_chung ? `<button class="lk" onclick="taiTep('${k.tep_minh_chung}')"><i>Tải xuống file minh chứng kèm theo</i></button>` : '<span class="mo">không có</span>'}</p>
     <hr style="border:0;border-top:1px solid var(--do)"><p><b>Quyết định của Ban Tổ Chức</b> · ${nhan(TT_DON[k.trang_thai])}</p>
     ${k.phan_hoi ? `<p>Phản hồi: ${esc(k.phan_hoi)}</p>` : ''}
@@ -509,7 +509,7 @@ async function moPhieu(id) {
           <span><input type="number" min="0" max="${t.diem_toi_da}" step="0.25" data-tc="${t.id}" value="${t.diem ?? ''}" oninput="tinhTong()" ${khoa} aria-label="${esc(t.ten)}"> /${t.diem_toi_da}</span></div></li>`).join('')}</ol>
         <b>Nhận xét chuyên môn:</b><textarea class="o" id="nhan-xet" rows="4" ${khoa}>${esc(p.nhan_xet || '')}</textarea></div>
       <aside><div class="o-tong">Tổng điểm<b id="tong">0</b>/${max}</div>
-        ${p.duoc_sua ? `<button type="button" class="nut vien" style="border-color:#e2a400;color:#b88600" onclick="guiDiem(${id}, false)">Lưu tạm (Chưa gửi)</button>
+        ${p.duoc_sua ? `<button type="button" class="nut vien" onclick="guiDiem(${id}, false)">Lưu tạm (Chưa gửi)</button>
           <button type="button" class="nut do" onclick="guiDiem(${id}, true)">Xác nhận & Gửi điểm</button>` : '<p class="mo">Cổng nhập điểm đã đóng.</p>'}</aside>
     </form>`);
   tinhTong();

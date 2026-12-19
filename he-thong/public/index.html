@@ -5,27 +5,217 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Quản lý cuộc thi sinh viên – Học viện Kỹ thuật Mật mã</title>
 <link rel="icon" href="logo.png">
-<link rel="stylesheet" href="style.css?v=5">
+<meta name="theme-color" content="#ba1230">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute">
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
   <symbol id="avatar" viewBox="0 0 40 40">
-    <circle cx="20" cy="20" r="20" fill="#dbe7fb"/><circle cx="20" cy="15" r="7" fill="#3b8cf5"/>
-    <path d="M6 36a14 12 0 0 1 28 0z" fill="#3b8cf5"/>
+    <circle cx="20" cy="20" r="20" fill="#ffe7e9"/><circle cx="20" cy="15" r="7" fill="#bf1632"/>
+    <path d="M6 36a14 12 0 0 1 28 0z" fill="#bf1632"/>
+  </symbol>
+  <symbol id="home" viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/></symbol>
+  <symbol id="cup" viewBox="0 0 24 24"><path d="M6 3h12v5a6 6 0 1 1-12 0zM6 5H2a6 6 0 0 0 5 7m11-7h4a6 6 0 0 1-5 7m-5 2v6m-5 1h10"/></symbol>
+  <symbol id="login" viewBox="0 0 24 24"><path d="M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5M3 12h12m-5-5 5 5-5 5"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0ZM16 16l5 5"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+  <symbol id="calendar" viewBox="0 0 24 24"><path d="M7 3v4m10-4v4M3 10h18M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM8 14h1m3 0h1m3 0h.2M8 17h1m3 0h1"/></symbol>
+  <symbol id="bot" viewBox="0 0 24 24"><path d="M5 6.5h14q3 0 3 3v7q0 3-3 3H9l-5 3v-3q-2-.5-2-3v-7q0-3 3-3ZM12 6V2m-1 0h2M8 11.5v2m8-2v2m-6 2.5q2 1 4 0"/></symbol>
+  <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1.5 15h11L19 6m-9 4v7m4-7v7"/></symbol>
+  <symbol id="prev" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <!-- Hình minh họa dùng chung, không cần tải thêm tệp ảnh. -->
+  <defs>
+    <linearGradient id="kim">
+      <stop stop-color="#b65b0e"/><stop offset=".08" stop-color="#ffb321"/><stop offset=".21" stop-color="#fff8b4"/>
+      <stop offset=".32" stop-color="#ffdc62"/><stop offset=".6" stop-color="#ffb214"/><stop offset=".84" stop-color="#e57209"/>
+      <stop offset=".95" stop-color="#ffce45"/><stop offset="1" stop-color="#fff2a3"/>
+    </linearGradient>
+    <linearGradient id="vang-dam" x2=".2" y2="1">
+      <stop stop-color="#fff6a6"/><stop offset=".24" stop-color="#ffca36"/><stop offset=".54" stop-color="#d77404"/>
+      <stop offset=".85" stop-color="#ffa615"/><stop offset="1" stop-color="#ffde65"/>
+    </linearGradient>
+    <linearGradient id="co-do" x2=".5" y2="1"><stop stop-color="#ff4d42"/><stop offset=".5" stop-color="#d31328"/><stop offset="1" stop-color="#8b001d"/></linearGradient>
+    <radialGradient id="sang"><stop stop-color="#ff9841" stop-opacity=".95"/><stop offset="1" stop-color="#ff4210" stop-opacity="0"/></radialGradient>
+    <path id="ngoi-sao" d="m0-25 7.4 15 16.6 2.2L12 4l3 16.6L0 12.5l-15 8.1L-12 4-24-7.8-7.4-10Z"/>
+    <path id="chop" d="M0-11Q1 0 9 0Q1 1 0 11Q-1 1-9 0Q-1 0 0-11" fill="#fff6b4"/>
+    <g id="quai">
+      <path d="M-52 55C-107 31-97 105-46 111" fill="none" stroke="#be5c02" stroke-width="12"/>
+      <path d="M-52 53C-107 29-97 103-46 109" fill="none" stroke="url(#vang-dam)" stroke-width="10"/>
+      <path d="M-52 50C-104 27-95 99-46 106" fill="none" stroke="#ffed90" stroke-width="2"/>
+    </g>
+    <path id="la" d="M0 0Q-17-1-23-28Q-2-20 0 0" fill="url(#vang-dam)"/>
+    <g id="nguyet-que">
+      <path d="M-42 192Q-118 176-119 100" fill="none" stroke="#ffbf3e" stroke-width="1.6"/>
+      <use href="#la" transform="translate(-119 108) rotate(22) scale(.8)"/>
+      <use href="#la" transform="translate(-115 131) rotate(-5)"/>
+      <use href="#la" transform="translate(-105 153) rotate(-19)"/>
+      <use href="#la" transform="translate(-90 171) rotate(-35)"/>
+      <use href="#la" transform="translate(-68 184) rotate(-50)"/>
+      <use href="#la" transform="translate(-114 137) rotate(63) scale(.75)"/>
+      <use href="#la" transform="translate(-104 156) rotate(50) scale(.79)"/>
+      <use href="#la" transform="translate(-88 173) rotate(32) scale(.83)"/>
+      <use href="#la" transform="translate(-66 185) rotate(12) scale(.8)"/>
+    </g>
+  </defs>
+  <symbol id="cup-vang" viewBox="0 0 620 230">
+    <ellipse cx="356" cy="115" rx="232" ry="195" fill="url(#sang)"/>
+    <path d="M-12 236C211 195 337 226 655-41L660 235" fill="url(#co-do)" opacity=".65"/>
+    <path d="M-18 250C231 191 375 288 639 29" fill="none" stroke="#ff9572" stroke-width="24" opacity=".2"/>
+    <path d="M-30 250C243 167 422 308 638 5" fill="none" stroke="url(#kim)" stroke-width="2.5"/>
+    <path d="M184 246Q487 251 645 61L650 280" fill="url(#co-do)"/>
+    <g fill="none" stroke="#ffcc82" opacity=".42">
+      <path d="M85 250Q483 224 638 44"/><path d="M55 246Q480 220 638 35"/><path d="M40 244Q477 216 638 26"/>
+      <path d="M330 237Q507 220 636 113"/><path d="M353 239Q510 222 636 126"/>
+    </g>
+    <g transform="translate(351 0)">
+      <use href="#nguyet-que"/><use href="#nguyet-que" transform="scale(-1 1)"/>
+      <ellipse cy="221" rx="128" ry="20" fill="#70001e" opacity=".35"/>
+      <path d="M-108 210h216v25h-216Z" fill="url(#co-do)"/>
+      <ellipse cy="211" rx="108" ry="13" fill="url(#kim)"/><ellipse cy="208" rx="108" ry="13" fill="#ff6250"/>
+      <ellipse cy="207" rx="90" ry="10" fill="#9d0011" opacity=".6"/>
+      <path d="M-41 185h82l7 20Q0 212-48 205Z" fill="#681120" stroke="#ffac2c" stroke-width="2"/>
+      <rect x="-24" y="190" width="48" height="12" rx="2" fill="url(#kim)"/>
+      <path d="M-15 127H15Q4 171 35 177v6h-70v-6Q-4 171-15 127" fill="url(#kim)"/>
+      <rect x="-39" y="178" width="78" height="8" rx="4" fill="url(#kim)" stroke="#ffc951"/>
+      <rect x="-18" y="134" width="36" height="7" rx="3.5" fill="url(#vang-dam)"/>
+      <use href="#quai"/><use href="#quai" transform="scale(-1 1)"/>
+      <path d="M-60 36Q-57 133 0 135Q57 133 60 36Z" fill="url(#kim)"/>
+      <path d="M-51 39Q-46 100-17 120Q-49 108-57 39" fill="#fffde0" opacity=".6"/>
+      <path d="M53 40Q46 122-11 129Q52 145 59 40" fill="#d96c05" opacity=".48"/>
+      <path d="M-60 41Q0 51 60 41" fill="none" stroke="#cf7205" stroke-width="3"/>
+      <rect x="-64" y="30" width="128" height="13" rx="5" fill="url(#kim)"/>
+      <ellipse cy="32" rx="63" ry="5" stroke="#fff499" stroke-width="2" fill="url(#vang-dam)"/>
+      <use href="#ngoi-sao" y="83" fill="#cd6800" stroke="#ffc743" stroke-width="4"/>
+      <use href="#ngoi-sao" y="80" fill="#fff7a3" stroke="#e88905" stroke-width="1"/>
+      <path d="M0 80V55l7.4 15L24 72.2Zm0 0 12 4 3 16.6L0 92.5Zm0 0-15 20.6 3-16.6-12-11.8Z" fill="#ffcf39"/>
+      <use href="#chop" transform="translate(-43 35) scale(1.65)"/>
+    </g>
+    <g fill="url(#kim)">
+      <path d="m168 62 12-14 4 8-12 9ZM480 38l20-12-2 9-17 8ZM112 160l-6 14 8-2 5-15ZM532 102l-3 12 8 1 5-12ZM233 17l11 9-2 8-11-9ZM541 182l7 10 5-6-7-9Z"/>
+      <circle cx="190" cy="117" r="3"/><circle cx="145" cy="91" r="2"/><circle cx="511" cy="70" r="2.3"/><circle cx="450" cy="42" r="2"/><circle cx="261" cy="76" r="2"/>
+    </g>
+    <use href="#chop" x="208" y="88"/><use href="#chop" x="145" y="139"/><use href="#chop" x="469" y="63"/>
+    <use href="#chop" x="420" y="136"/><use href="#chop" x="561" y="51"/><use href="#chop" x="260" y="41"/>
+  </symbol>
+  <defs>
+    <linearGradient id="bang" x1="0" y1="0" x2=".8" y2="1">
+      <stop stop-color="white"/><stop offset=".45" stop-color="#b7ebff"/><stop offset="1" stop-color="#3d98ff"/>
+    </linearGradient>
+    <linearGradient id="tim-nhat" x2=".7" y2="1">
+      <stop stop-color="#fff"/><stop offset=".5" stop-color="#e0ceff"/><stop offset="1" stop-color="#a27bff"/>
+    </linearGradient>
+    <radialGradient id="vien-bi" cx=".32" cy=".23" r=".77">
+      <stop stop-color="white"/><stop offset=".5" stop-color="#ffe169"/><stop offset="1" stop-color="#ff801a"/>
+    </radialGradient>
+    <linearGradient id="xanh" x2=".85" y2="1"><stop stop-color="#36c7fa"/><stop offset=".52" stop-color="#1566e3"/><stop offset="1" stop-color="#112475"/></linearGradient>
+    <linearGradient id="sach" x2=".1" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#a1efe2"/></linearGradient>
+    <linearGradient id="nui" x2=".1" y2="1"><stop stop-color="#ffda74"/><stop offset="1" stop-color="#ff7628"/></linearGradient>
+    <pattern id="cham" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="white"/></pattern>
+    <g id="nen-ct">
+      <circle r="89" fill="none" stroke="#fff" opacity=".14"/><circle r="73" fill="white" opacity=".07"/>
+      <circle r="58" fill="white" opacity=".08"/>
+      <path d="M-160-69h88v46h-88ZM70 24h90v45H70Z" fill="url(#cham)" opacity=".26"/>
+      <g fill="#fff" opacity=".7"><circle cx="-81" cy="17" r="2.5"/><circle cx="71" cy="-31" r="2.7"/>
+        <circle cx="88" cy="12" r="1.6"/><circle cx="-58" cy="-42" r="1.5"/></g>
+      <use href="#chop" transform="translate(-68 -13) scale(.6)"/><use href="#chop" transform="translate(65 20) scale(.5)"/>
+    </g>
+    <g id="mach" fill="none" stroke="#69dfff" stroke-width="1.5" opacity=".5">
+      <path d="M-180 19h65l19-19h38M-180-5h56l17-17h23M-180 29h85l10-10h18M-132 62l24-24h42M-130-61l25 25h36"/>
+      <circle cx="-81" cy="-22" r="3"/><circle cx="-63" cy="38" r="3"/><circle cx="-66" cy="-36" r="3"/>
+    </g>
+  </defs>
+  <symbol id="minh-hoa-CTF" viewBox="0 0 320 138">
+    <g transform="translate(160 69)">
+      <use href="#nen-ct"/><use href="#mach"/><use href="#mach" transform="scale(-1 -1)"/>
+      <path d="M0-51 43-34Q45 31 0 55Q-45 31-43-34Z" fill="#11247e"/>
+      <path d="M0-55 44-38Q46 26 0 51Q-46 26-44-38Z" fill="url(#bang)" stroke="#afefff"/>
+      <path d="M0-46 36-32Q37 24 0 42Q-37 24-36-32Z" fill="url(#xanh)" stroke="#0c45ac" stroke-width="2"/>
+      <path d="M0-45v86Q-35 21-35-31Z" fill="#3ee2ff" opacity=".24"/>
+      <path d="M-13 0v-12a13 13 0 1 1 26 0V0" stroke="#ecffff" stroke-width="6" fill="none"/>
+      <rect x="-20" y="-6" width="40" height="32" rx="6" fill="#064299"/>
+      <rect x="-20" y="-8" width="40" height="32" rx="6" fill="url(#bang)" stroke="#edffff"/>
+      <circle cy="5" r="5" fill="#0b378f"/><path d="M-2 7h4l1 9h-6Z" fill="#0b378f"/>
+      <use href="#chop" x="-34" y="-33"/>
+    </g>
+  </symbol>
+  <symbol id="minh-hoa-NCKH" viewBox="0 0 320 138">
+    <g transform="translate(160 69)">
+      <use href="#nen-ct"/>
+      <g stroke="#d8caff" stroke-width="1.5" fill="none" opacity=".4">
+        <path d="m-180 20 58-32 22 13v25l-22 13-22-13V0m44 1 22-13 21 13M96-30l20-12 21 12v23L116 5 96-7v-23L76-42M137-7l40 23"/>
+        <circle cx="-100" cy="1" r="4" fill="white"/><circle cx="137" cy="-7" r="4" fill="white"/>
+      </g>
+      <g fill="none" stroke="url(#tim-nhat)" stroke-width="4.5">
+        <ellipse rx="57" ry="20"/><ellipse rx="57" ry="20" transform="rotate(60)"/><ellipse rx="57" ry="20" transform="rotate(-60)"/>
+      </g>
+      <circle r="15" fill="url(#vien-bi)"/><circle cx="45" cy="-12" r="6.8" fill="url(#vien-bi)"/>
+      <circle cx="-27" cy="-46" r="6.5" fill="url(#tim-nhat)"/><circle cx="-31" cy="38" r="7" fill="url(#vien-bi)"/>
+      <use href="#chop" x="32" y="39"/>
+    </g>
+  </symbol>
+  <symbol id="minh-hoa-OLYMPIC" viewBox="0 0 320 138">
+    <g transform="translate(160 69)">
+      <use href="#nen-ct"/>
+      <g stroke="white" stroke-width="3" opacity=".35" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m-101-14-10 10 10 10m16-22-8 24m15-22 10 10-10 10M104-29l-12 12 12 12m11-24 12 12-12 12M-133 38h13m-6-6v12M84 22h12m-6-6v12"/>
+      </g>
+      <path d="M-57 20 0 32l57-12v24L0 55l-57-11Z" fill="#00495e"/>
+      <path d="M-54 17Q-22 14 0 29Q22 14 54 17v23Q24 38 0 51Q-24 38-54 40Z" fill="url(#sach)"/>
+      <path d="M-48 12Q-18 10 0 29Q18 10 48 12v22Q20 31 0 49Q-20 31-48 34Z" fill="#fff9da"/>
+      <path d="M0 29Q18 10 48 12v22Q20 31 0 49Z" fill="url(#sach)"/>
+      <path d="M-34-26v28Q0 25 34 2v-28" fill="#063a59"/>
+      <path d="M-57-31 0-53 57-31v6L0-3-57-25Z" fill="#002d51"/>
+      <path d="M-57-31 0-53 57-31 0-9Z" fill="#135274" stroke="#65ebe3" stroke-width="1.5"/>
+      <path d="M0-31 43-23v23" fill="none" stroke="#ffcc42" stroke-width="3"/>
+      <path d="M39-1h8l3 16H36Z" fill="url(#kim)"/><circle cx="43" cy="-2" r="4" fill="url(#vien-bi)"/>
+      <ellipse cy="-31" rx="6" ry="3" fill="#ffdb5a"/>
+    </g>
+  </symbol>
+  <symbol id="minh-hoa-PHONG_TRAO" viewBox="0 0 320 138">
+    <g transform="translate(160 69)">
+      <use href="#nen-ct"/>
+      <circle r="51" fill="#ffda72"/>
+      <path d="m-175 70 78-66 64 40 128-58 80 69v30Z" fill="#ffb640" opacity=".55"/>
+      <path d="m-180 56 65-22 29 15 37-21 90 20 47-29 92 39v20h-360Z" fill="#fc6624"/>
+      <path d="M-4 5v-57" fill="none" stroke="#832333" stroke-width="4" stroke-linecap="round"/>
+      <path d="M-2-50q12-7 25-1t25-1L38-36l10 13q-12 8-25 2t-25 1Z" fill="url(#co-do)"/>
+      <use href="#ngoi-sao" transform="translate(17 -37) scale(.42)" fill="#fff48a"/>
+      <path d="m-104 74 55-45 15 2L-4-7l30 30 13-3 76 55Z" fill="url(#nui)"/>
+      <path d="M-4-7 20 19l20 1 76 55H57L9 38 15 34-3 19l-9 3-11 19-29 12Z" fill="#cb3520"/>
+      <path d="M-4-7-28 24l15-7 5 7 7-9 19 8Z" fill="#fff8cd"/>
+      <path d="m-160 60 47-9 14 11 34-9 23 20h-118ZM31 74l38-28 31 12 21-9 39 14v13Z" fill="#a72a29"/>
+    </g>
   </symbol>
 </svg>
 
+<div class="dinh-trang">
 <header class="dau"><div class="khung">
   <a class="thuong-hieu" href="#/">
     <img class="logo" src="logo.png" alt="Logo Học viện Kỹ thuật Mật mã">
     <span><b>HỌC VIỆN KỸ THUẬT MẬT MÃ</b><i>ACADEMY OF CRYPTOGRAPHY TECHNIQUES</i></span>
   </a>
+  <nav class="thanh" aria-label="Điều hướng chính"><div id="menu"></div></nav>
   <div id="tai-khoan"></div>
 </div></header>
-<nav class="thanh"><div class="khung">
-  <div id="menu"></div>
-  <input id="tim" type="search" placeholder="Tìm kiếm cuộc thi" aria-label="Tìm kiếm cuộc thi">
-</div></nav>
+
+<div class="gioi-thieu">
+  <div class="bia">
+    <svg class="giai-thuong" viewBox="0 0 620 230" aria-hidden="true"><use href="#cup-vang"/></svg>
+    <div class="loi-dan">
+      <h1>Cuộc thi sinh viên</h1>
+      <p>Khám phá các cuộc thi, đăng ký tham gia và theo dõi kết quả.</p>
+    </div>
+  </div>
+  <div class="tim-kiem"><svg class="icon" aria-hidden="true"><use href="#search"/></svg>
+    <input id="tim" type="search" placeholder="Tìm kiếm cuộc thi..." aria-label="Tìm kiếm cuộc thi">
+  </div>
+</div>
+
+</div>
 
 <main id="main"></main>
 
@@ -34,7 +224,7 @@
     <img class="logo-lon" src="logo.png" alt="">
     <div><h4>ĐỊA CHỈ LIÊN HỆ</h4>
       <p>Trụ sở chính: Số 141, đường Chiến Thắng,<br>Tân Triều, Thanh Trì, Hà Nội.</p>
-      <p>Phân hiệu tại Tp HCM: Số 17A, đường Cộng<br>Hòa, Phường 4, Tân Bình, Hồ Chí Minh.</p></div>
+      <p>Phân hiệu tại Tp HCM: Số 17A, đường Cộng Hòa, Phường 4, Tân Bình, Hồ Chí Minh.</p></div>
     <div><h4>THÔNG TIN LIÊN HỆ</h4>
       <p>Trụ sở chính: 02438.544.244 - Fax 02438.543.024<br>Phân hiệu tại Tp HCM: 02862.939.206 - Fax 02862.903.434</p>
       <p>Website: https://actvn.edu.vn<br>Email: support@actvn.edu.vn</p></div>
@@ -42,12 +232,12 @@
   <div class="chan-duoi">HỌC VIỆN KỸ THUẬT MẬT MÃ - ACADEMY OF CRYPTOGRAPHY TECHNIQUES</div>
 </footer>
 
-<div id="nen-modal" hidden><div id="modal" role="dialog" aria-modal="true"></div></div>
+<div id="nen-modal" hidden><div id="modal" role="dialog" aria-modal="true" aria-labelledby="ten-modal"></div></div>
 <div id="thong-bao" role="status"></div>
 
-<button id="nut-tro-ly" onclick="moTroLy()" aria-controls="tro-ly" aria-expanded="false">💬 Trợ lý</button>
+<button id="nut-tro-ly" onclick="moTroLy()" aria-controls="tro-ly" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#bot"/></svg><span>Trợ lý AI</span></button>
 <section id="tro-ly" hidden aria-label="Trợ lý AI">
-  <header><b>Trợ lý AI</b><button onclick="moTroLy(false)" aria-label="Đóng trợ lý">×</button></header>
+  <header><svg class="icon" aria-hidden="true"><use href="#bot"/></svg><b>Trợ lý AI</b><button onclick="moTroLy(false)" aria-label="Đóng trợ lý">×</button></header>
   <div id="tl-ds" aria-live="polite"></div>
   <form id="tl-form" onsubmit="hoiTroLy(event)">
     <textarea id="tl-o" rows="2" maxlength="1000" placeholder="Hỏi về cuộc thi, hồ sơ của bạn…" aria-label="Câu hỏi cho trợ lý"></textarea>
@@ -55,6 +245,6 @@
   </form>
   <small>Trợ lý chỉ đọc dữ liệu bạn được xem và có thể nhầm. Hãy kiểm tra lại trên hệ thống.</small>
 </section>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>

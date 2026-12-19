@@ -6,3 +6,4 @@ node_modules/
 he-thong/uploads/
 .claude/settings.local.json
 ~$*
+gui-chatgpt/
