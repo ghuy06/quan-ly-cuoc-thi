@@ -719,7 +719,7 @@ app.post('/api/chat', can(), async (req, res) => {
   });
 
   const { AI_BASE_URL, AI_API_KEY } = process.env;
-  const AI_MODEL = process.env.AI_MODEL || (/googleapis/.test(AI_BASE_URL) ? 'gemini-flash-latest' : '');
+  const AI_MODEL = (process.env.AI_MODEL || '').trim().replace(/^models\//, '') || (/googleapis/.test(AI_BASE_URL) ? 'gemini-flash-latest' : '');
   if (!AI_BASE_URL || !AI_MODEL) throw loi(503, 'Trợ lý chưa được cấu hình');
   const t = Date.now(), cu = (luotHoi.get(req.u.id) || []).filter(x => t - x < 3600e3);
   if (cu.length >= 20) throw loi(429, 'Bạn đã hỏi 20 câu trong một giờ, vui lòng thử lại sau');
@@ -741,7 +741,11 @@ app.post('/api/chat', can(), async (req, res) => {
   };
   let r = await goiMoHinh(AI_MODEL);
   // Tên mô hình Gemini đổi theo thời gian: sai tên thì thử bí danh luôn trỏ tới bản Flash mới nhất
-  if (r.status === 404 && /googleapis/.test(AI_BASE_URL) && AI_MODEL !== 'gemini-flash-latest') r = await goiMoHinh('gemini-flash-latest');
+  if ([400, 404].includes(r.status) && /googleapis/.test(AI_BASE_URL) && AI_MODEL !== 'gemini-flash-latest'
+      && (r.status === 404 || /model/i.test(await r.clone().text().catch(() => '')))) {
+    console.error('Trợ lý AI: AI_MODEL không dùng được, chuyển sang gemini-flash-latest');
+    r = await goiMoHinh('gemini-flash-latest');
+  }
   if (!r.ok) {
     const chiTiet = (await r.text().catch(() => '')).slice(0, 300);
     console.error('Trợ lý AI: mô hình trả lỗi', r.status, chiTiet);
