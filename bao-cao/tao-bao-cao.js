@@ -16,7 +16,7 @@ function chay(s, them = {}) {
         : new TextRun({ text: p, ...them }));
 }
 const doan = (s, o = {}) => new Paragraph({ children: chay(s, o.run), alignment: o.can ?? AlignmentType.JUSTIFIED,
-  spacing: { before: o.truoc ?? 60, after: o.sau ?? 60, line: o.dong ?? 312 }, indent: o.thut === false ? undefined : { firstLine: o.thutDau ?? 567 }, keepNext: o.giu });
+  style: o.kieu, spacing: { before: o.truoc ?? 60, after: o.sau ?? 60, line: o.dong ?? 312 }, indent: o.thut === false ? undefined : { firstLine: o.thutDau ?? 567 }, keepNext: o.giu });
 
 function kichThuocPNG(tep) { const b = fs.readFileSync(tep); return { w: b.readUInt32BE(16), h: b.readUInt32BE(20), b }; }
 
@@ -32,10 +32,11 @@ const bang = (rongCot, hang) => new Table({ width: { size: RONG, type: WidthType
 const chiaCot = tyLe => { const t = tyLe.reduce((a, b) => a + b, 0); const r = tyLe.map(x => Math.round(RONG * x / t)); r[r.length - 1] += RONG - r.reduce((a, b) => a + b, 0); return r; };
 
 const lenh = {
-  h1(t) { dem.chuong++; dem.hinh = dem.bang = 0; return [new Paragraph({ children: [new PageBreak()] }), new Paragraph({ text: `CHƯƠNG ${dem.chuong}. ${t.toUpperCase()}`, heading: HeadingLevel.HEADING_1 })]; },
+  h1(t) { dem.chuong++; dem.hinh = dem.bang = 0; return [new Paragraph({ children: [new PageBreak()] }), new Paragraph({ text: `${dem.chuong}. ${t.toUpperCase()}`, heading: HeadingLevel.HEADING_1 })]; },
   h1k(t) { if (t.startsWith('Phụ lục')) { dem.chuong = 'PL'; dem.bang = dem.hinh = 0; } return [new Paragraph({ children: [new PageBreak()] }), new Paragraph({ text: t.toUpperCase(), heading: HeadingLevel.HEADING_1 })]; }, // không đánh số chương
   h2(t) { return [new Paragraph({ text: t, heading: HeadingLevel.HEADING_2 })]; },
   h3(t) { return [new Paragraph({ text: t, heading: HeadingLevel.HEADING_3 })]; },
+  h4(t) { return [new Paragraph({ text: t, heading: HeadingLevel.HEADING_4 })]; },
   p(...ds) { return ds.map(s => doan(s)); },
   ds(...muc) { return muc.map(s => new Paragraph({ children: chay(s), numbering: { reference: 'gach', level: 0 }, alignment: AlignmentType.JUSTIFIED, spacing: { before: 30, after: 30, line: 300 } })); },
   hinh(tep, chuThich, rongToiDa = 600, caoToiDa = 800) {
@@ -43,12 +44,12 @@ const lenh = {
     const tl = Math.min(rongToiDa / w, caoToiDa / h, 1);
     dem.hinh++;
     return [new Paragraph({ children: [new ImageRun({ type: 'png', data: b, transformation: { width: Math.round(w * tl), height: Math.round(h * tl) } })], alignment: AlignmentType.CENTER, spacing: { before: 120, after: 60 }, keepNext: true }),
-      doan(`Hình ${dem.chuong}-${dem.hinh}: ${chuThich}`, { can: AlignmentType.CENTER, thut: false, run: { italics: true, size: 24 }, sau: 160 })];
+      doan(`Hình ${dem.chuong}-${dem.hinh}: ${chuThich}`, { kieu: 'ChuThichHinh', can: AlignmentType.CENTER, thut: false, run: { italics: true, size: 24 }, sau: 160 })];
   },
   bang(chuThich, tyLe, dau, hang) {
     const r = chiaCot(tyLe);
     dem.bang++;
-    return [doan(`Bảng ${dem.chuong}-${dem.bang}: ${chuThich}`, { can: AlignmentType.CENTER, thut: false, run: { italics: true, size: 24 }, truoc: 160, giu: true }),
+    return [doan(`Bảng ${dem.chuong}-${dem.bang}: ${chuThich}`, { kieu: 'ChuThichBang', can: AlignmentType.CENTER, thut: false, run: { italics: true, size: 24 }, truoc: 160, giu: true }),
       bang(r, [new TableRow({ tableHeader: true, children: dau.map((d, i) => o(d, r[i], { nen: 'E7E6E6', dam: true, giua: true })) }),
         ...hang.map(h => new TableRow({ children: h.map((d, i) => o(d, r[i])) }))]),
       doan('', { thut: false, sau: 60 })];
@@ -62,7 +63,9 @@ const lenh = {
       doan('', { thut: false, sau: 40 })];
   },
   bia(dong) { return dong.map(([t, c]) => doan(t, { can: AlignmentType.CENTER, thut: false, run: { size: c.co, bold: c.dam }, truoc: c.truoc ?? 60, sau: 60 })); },
-  mucLuc() { return [new D.TableOfContents('Mục lục', { hyperlink: true, headingStyleRange: '1-3' })]; },
+  mucLuc() { return [new D.TableOfContents('Mục lục', { hyperlink: true, headingStyleRange: '1-4' })]; },
+  dsHinh() { return [new D.TableOfContents('Danh mục hình ảnh', { hyperlink: true, stylesWithLevels: [new D.StyleLevel('ChuThichHinh', 1)] })]; },
+  dsBang() { return [new D.TableOfContents('Danh mục bảng', { hyperlink: true, stylesWithLevels: [new D.StyleLevel('ChuThichBang', 1)] })]; },
   trang() { return [new Paragraph({ children: [new PageBreak()] })]; },
 };
 
@@ -73,7 +76,8 @@ const kieuH = (co, truoc, sau, can) => ({ run: { font: FONT, size: co, bold: tru
 const tai = new D.Document({
   creator: 'Nhóm thực hiện', title: 'Báo cáo Phân tích thiết kế hệ thống',
   styles: {
-    default: { document: { run: { font: FONT, size: CO } }, heading1: kieuH(30, 0, 280, AlignmentType.CENTER), heading2: kieuH(28, 280, 120), heading3: kieuH(26, 200, 100) },
+    default: { document: { run: { font: FONT, size: CO } }, heading1: kieuH(30, 0, 280, AlignmentType.CENTER), heading2: kieuH(28, 280, 120), heading3: kieuH(26, 200, 100), heading4: { run: { font: FONT, size: 26, bold: true, italics: true, color: '000000' }, paragraph: { spacing: { before: 160, after: 80 }, keepNext: true } } },
+    paragraphStyles: ['ChuThichHinh', 'ChuThichBang'].map(id => ({ id, name: id, basedOn: 'Normal', run: { font: FONT, italics: true, size: 24 } })),
   },
   numbering: { config: [{ reference: 'gach', levels: [{ level: 0, format: D.LevelFormat.BULLET, text: '–', alignment: AlignmentType.LEFT, style: { paragraph: { indent: { left: 850, hanging: 283 } } } }] }] },
   sections: [{
@@ -82,5 +86,5 @@ const tai = new D.Document({
     children: con,
   }],
 });
-const dich = path.join(__dirname, '..', 'Bao-cao-PTTKHT-ban-sua.docx');
+const dich = path.join(__dirname, '..', process.env.OUT || 'Bao-cao-PTTKHT-ban-sua.docx');
 D.Packer.toBuffer(tai).then(b => { fs.writeFileSync(dich, b); console.log('Đã ghi', dich, Math.round(b.length / 1024) + ' KB'); });

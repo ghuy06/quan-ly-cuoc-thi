@@ -1,5 +1,6 @@
 # Mở tệp bằng Word để cập nhật mục lục, lưu lại và xuất thêm bản PDF.
-$tep = (Resolve-Path "$PSScriptRoot\..\Bao-cao-PTTKHT-ban-sua.docx").Path
+param($ten = "Bao-cao-PTTKHT-ban-sua.docx")
+$tep = (Resolve-Path "$PSScriptRoot\..\$ten").Path
 $word = New-Object -ComObject Word.Application
 $word.Visible = $false; $word.DisplayAlerts = 0
 try {
