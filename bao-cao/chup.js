@@ -69,6 +69,12 @@ const ngu = ms => new Promise(r => setTimeout(r, ms));
   await chup('gd-cham', 'gk1', '#/cham');
   await chup('gd-phieu-cham', undefined, '#/cham', `const ds = await api('GET', '/cham'); await moPhieu((ds.find(p => p.duoc_sua && !p.da_gui_diem) || ds[0]).id);`);
   await chup('gd-quan-tri', 'admin', '#/quan-tri');
+  // Mục Quản lý trợ lý AI trên trang Quản trị: chụp riêng vùng này
+  const vung = await js(`const h = [...document.querySelectorAll('h2')].find(x => x.textContent === 'Quản lý trợ lý AI').parentElement;
+    const cuoi = h.nextElementSibling.nextElementSibling.nextElementSibling; h.scrollIntoView();
+    const a = h.getBoundingClientRect(), b = cuoi.getBoundingClientRect();
+    return { x: a.x - 16 + scrollX, y: a.y - 12 + scrollY, width: a.width + 32, height: b.bottom - a.top + 24, scale: 1 };`);
+  await luu('gd-quan-ly-tro-ly', vung);
 
   // Trợ lý AI: cần khóa API nên chụp trên máy chủ có cấu hình (mặc định bản Render)
   await gui('Page.navigate', { url: (process.env.TRO_LY_URL || 'https://quan-ly-cuoc-thi.onrender.com') + '/' });

@@ -191,6 +191,14 @@ classDiagram
   BaiThi "1" -- "0..1" DonKhieuNai : bị phúc khảo
   NguoiDung "1" -- "0..*" DonKhieuNai : gửi
   NguoiDung "0..1" -- "0..*" NhatKy : thực hiện
+  class HoiThoai { cauHoi
+    traLoi
+    moHinh
+    thoiDiem }
+  class CauHinhTroLy { bat
+    triThuc }
+  NguoiDung "1" -- "0..*" HoiThoai : hỏi trợ lý
+  NguoiDung "0..1" -- "0..1" CauHinhTroLy : cập nhật
 </pre></section>
 
 <h3>tt-pt-dang-ky</h3>
@@ -361,7 +369,9 @@ flowchart TB
     phuckhao["phúc khảo"]
     tep["tệp"]
     nhatky["nhật ký"]
+    troly["trợ lý AI"]
   end
+  ai[["«external» Dịch vụ AI (Gemini)"]]
   dulieu[("«package» dữ liệu (schema.sql)")]
   giaodien -.-> API
   cuocthi -.-> xacthuc
@@ -372,6 +382,11 @@ flowchart TB
   cuocthi -.-> nhatky
   chamdiem -.-> nhatky
   phuckhao -.-> nhatky
+  troly -.-> cuocthi
+  troly -.-> dangky
+  troly -.-> chamdiem
+  troly -.-> nhatky
+  troly -.-> ai
   API -.-> dulieu
 </pre></section>
 
@@ -517,6 +532,26 @@ classDiagram
   ChamDiemService ..> KetQua
   PhucKhaoService ..> ChamDiemService
   PhucKhaoService ..> DonKhieuNai
+  class HoiThoai {
+    -id: int
+    -cauHoi: string
+    -traLoi: string
+    -moHinh: string
+    -thoiDiem: datetime
+  }
+  class CauHinhTroLy {
+    -bat: bool
+    -triThuc: string
+  }
+  class TroLyService {
+    &lt;&lt;service&gt;&gt;
+    +hoi(nguoiDung, dsTinNhan) string
+    +dungNguCanh(nguoiDung) string
+    +capNhatCauHinh(bat, triThuc)
+  }
+  TroLyService ..> CauHinhTroLy
+  TroLyService --> HoiThoai
+  HoiThoai "0..*" --> "1" NguoiDung
   CuocThiService ..> XacThuc
   ChamDiemService ..> NhatKyService
   PhucKhaoService ..> NhatKyService
@@ -541,6 +576,8 @@ erDiagram
     bai_thi ||--o| don_khieu_nai : "bị phúc khảo"
     nguoi_dung ||--o{ don_khieu_nai : "gửi"
     nguoi_dung |o--o{ nhat_ky : "thực hiện"
+    nguoi_dung ||--o{ hoi_thoai : "hỏi"
+    nguoi_dung |o--o| cau_hinh_tro_ly : "cập nhật"
     nguoi_dung { int id PK
         text mssv UK
         text ho_ten
@@ -609,6 +646,17 @@ erDiagram
         text gia_tri_moi
         text thoi_diem
         text hash }
+    hoi_thoai { int id PK
+        int nguoi_dung_id FK
+        text cau_hoi
+        text tra_loi
+        text mo_hinh
+        text thoi_diem }
+    cau_hinh_tro_ly { int id PK
+        int bat
+        text tri_thuc
+        int nguoi_cap_nhat FK
+        text cap_nhat_luc }
 </pre></section>
 
 <h3>hd-khoi-tao</h3>
@@ -766,6 +814,9 @@ flowchart TB
   g --> h{Trigger CSDL<br/>cho phép?}
   h -- Không, đã chốt sổ --> r[ROLLBACK] --> x4([409])
   h -- Có --> i[COMMIT] --> ok([200 hoặc 201 kèm JSON])
+  f -- "Có, POST /api/chat" --> t1[Dựng dữ liệu theo quyền người hỏi]
+  t1 --> t2[Gọi dịch vụ AI, chờ tối đa 15 giây]
+  t2 --> t3[Lưu câu hỏi, câu trả lời vào hoi_thoai] --> ok
 </pre></section>
 
 <h3>tt-tk-tao-cuoc-thi</h3>
@@ -836,14 +887,16 @@ sequenceDiagram
   participant B as KhungTroLy (boundary)
   participant C as TroLyControl (control)
   participant E as CuocThi, HoSoDangKy, KetQua, DonKhieuNai (entity)
+  participant H as HoiThoai (entity)
   participant AI as Dịch vụ AI
   ND->>B: nhập câu hỏi
   B->>C: hoi(nguoiDung, cauHoi, lichSu)
-  C->>C: kiểm tra đã đăng nhập, độ dài câu hỏi, số lượt hỏi trong giờ
+  C->>C: kiểm tra đã đăng nhập, trợ lý đang bật, độ dài câu hỏi, số lượt hỏi trong giờ
   C->>E: đọc cuộc thi công khai, kết quả đã công bố
   C->>E: đọc hồ sơ của chính người hỏi hoặc cuộc thi người hỏi làm Ban tổ chức
-  C->>AI: quy tắc + dữ liệu được phép xem + câu hỏi
+  C->>AI: quy tắc + tri thức bổ sung + dữ liệu được phép xem + câu hỏi
   AI-->>C: câu trả lời
+  C->>H: lưu câu hỏi, câu trả lời
   C-->>B: câu trả lời
   B-->>ND: hiển thị câu trả lời
 </pre></section>
@@ -864,19 +917,221 @@ sequenceDiagram
     R-->>UI: 400, 401 hoặc 429
   else hợp lệ
     R->>DB: SELECT cuộc thi công khai, kết quả đã công bố
+    R->>DB: SELECT cau_hinh_tro_ly (đang bật? tri thức bổ sung)
     R->>DB: SELECT hồ sơ của người hỏi, cuộc thi người hỏi làm Ban tổ chức
     R->>G: POST chat/completions (lời nhắc hệ thống, thẻ du_lieu, tin nhắn), chờ tối đa 15 giây
     alt mô hình quá tải 429 hoặc 503
       R->>G: gọi lại với mô hình dự phòng gemini-flash-lite-latest
     end
     alt vẫn lỗi hoặc quá thời gian
+      R->>DB: INSERT hoi_thoai (câu hỏi, tra_loi = NULL)
       R-->>UI: 502, 503 hoặc 504 kèm thông báo dễ hiểu
     else có câu trả lời
       G-->>R: choices[0].message.content
+      R->>DB: INSERT hoi_thoai (câu hỏi, câu trả lời, mô hình)
       R-->>UI: 200 { tra_loi }
     end
   end
   UI-->>ND: hiển thị câu trả lời (đã thoát HTML)
+</pre></section>
+
+<h3>hd-tro-ly</h3>
+<section id="hd-tro-ly"><pre class="mermaid">
+flowchart TB
+  subgraph ND[Người dùng]
+    n0((●)) --> n1(Mở khung Trợ lý AI, nhập câu hỏi)
+    n9(Đọc câu trả lời hoặc thông báo)
+  end
+  subgraph HT[Hệ thống]
+    h1{Đã đăng nhập, trợ lý đang bật,<br/>câu hỏi hợp lệ, chưa quá 20 câu/giờ?}
+    h2(Báo lý do không hỏi được)
+    h5(Đọc dữ liệu người hỏi được xem<br/>và tri thức bổ sung)
+    h6(Gọi mô hình dự phòng)
+    h7(Lưu câu hỏi, câu trả lời vào lịch sử)
+    h8(Lưu lượt lỗi, báo dịch vụ AI quá tải)
+  end
+  subgraph AI[Dịch vụ AI]
+    a1(Sinh câu trả lời)
+    a2{Trả lời được<br/>trong 15 giây?}
+    a3{Mô hình dự phòng<br/>trả lời được?}
+  end
+  n1 --> h1
+  h1 -- Không --> h2 --> n9
+  h1 -- Có --> h5 --> a1 --> a2
+  a2 -- Có --> h7
+  a2 -- Không --> h6 --> a3
+  a3 -- Có --> h7
+  a3 -- Không --> h8 --> n9
+  h7 --> n9 --> e((◉))
+</pre></section>
+
+<h3>hd-quan-ly-tro-ly</h3>
+<section id="hd-quan-ly-tro-ly"><pre class="mermaid">
+flowchart TB
+  subgraph QT[Quản trị viên]
+    q0((●)) --> q1(Mở trang Quản trị, mục Quản lý trợ lý AI)
+    q2(Xem thống kê và lịch sử hỏi đáp)
+    q3(Bật hoặc tắt trợ lý, cập nhật tri thức bổ sung)
+    q4(Bấm Lưu cấu hình)
+    q6{Tiếp tục?}
+  end
+  subgraph HT[Hệ thống]
+    h1(Hiển thị trạng thái, số câu hỏi, lượt lỗi, 100 câu hỏi gần nhất)
+    h2{Dữ liệu hợp lệ?}
+    h3(Báo lỗi, yêu cầu nhập lại)
+    h4(Lưu cấu hình, ghi nhật ký)
+    h5(Trợ lý dùng cấu hình mới từ câu hỏi kế tiếp)
+  end
+  q1 --> h1 --> q2 --> q3 --> q4 --> h2
+  h2 -- Không --> h3 --> q3
+  h2 -- Có --> h4 --> h5 --> q6
+  q6 -- Có --> q2
+  q6 -- Không --> e((◉))
+</pre></section>
+
+<h3>uc-ct-quan-ly-tro-ly</h3>
+<section id="uc-ct-quan-ly-tro-ly"></section>
+
+<h3>tt-pt-quan-ly-tro-ly</h3>
+<section id="tt-pt-quan-ly-tro-ly"><pre class="mermaid">
+sequenceDiagram
+  autonumber
+  actor QT as Quản trị viên
+  participant B as TrangQuanLyTroLy (boundary)
+  participant C as TroLyControl (control)
+  participant E as CauHinhTroLy, HoiThoai, NhatKy (entity)
+  QT->>B: mở mục Quản lý trợ lý AI
+  B->>C: layCauHinh()
+  C->>E: đọc cấu hình, thống kê, lịch sử hỏi đáp
+  E-->>C: dữ liệu
+  C-->>B: cấu hình, thống kê, lịch sử
+  QT->>B: bật hoặc tắt, sửa tri thức bổ sung, bấm Lưu
+  B->>C: capNhatCauHinh(bat, triThuc)
+  C->>C: kiểm tra quyền quản trị viên, độ dài tri thức
+  C->>E: lưu cấu hình mới
+  C->>E: ghi nhật ký CAP_NHAT_TRO_LY
+  C-->>B: thành công
+  B-->>QT: "Đã lưu cấu hình trợ lý"
+</pre></section>
+
+<h3>ht-tro-ly</h3>
+<section id="ht-tro-ly"><pre class="mermaid">
+classDiagram
+  direction TB
+  class HeThongTroLyAI {
+    &lt;&lt;subsystem&gt;&gt;
+  }
+  class ITroLyAI {
+    &lt;&lt;interface&gt;&gt;
+    +hoi(nguoiDung, dsTinNhan) string
+  }
+  class IDungNguCanh {
+    &lt;&lt;interface&gt;&gt;
+    +dungNguCanh(nguoiDung) string
+    +layTriThucBoSung() string
+  }
+  class IGoiMoHinh {
+    &lt;&lt;interface&gt;&gt;
+    +goiMoHinh(tenMoHinh, dsTinNhan) PhanHoi
+    +chuyenMoHinhDuPhong() PhanHoi
+  }
+  class ILuuHoiThoai {
+    &lt;&lt;interface&gt;&gt;
+    +luuHoiThoai(nguoiDung, cauHoi, traLoi, moHinh)
+    +layLichSu(soDong) HoiThoai[]
+    +thongKe() ThongKeTroLy
+  }
+  class IQuanLyTroLy {
+    &lt;&lt;interface&gt;&gt;
+    +layCauHinh() CauHinhTroLy
+    +capNhatCauHinh(bat, triThuc)
+  }
+  HeThongTroLyAI ..|> ITroLyAI
+  HeThongTroLyAI ..|> IDungNguCanh
+  HeThongTroLyAI ..|> IGoiMoHinh
+  HeThongTroLyAI ..|> ILuuHoiThoai
+  HeThongTroLyAI ..|> IQuanLyTroLy
+</pre></section>
+
+<h3>tt-tk-quan-ly-tro-ly</h3>
+<section id="tt-tk-quan-ly-tro-ly"><pre class="mermaid">
+sequenceDiagram
+  autonumber
+  actor QT as Quản trị viên
+  participant UI as app.js (trang Quản trị)
+  participant R as Express: /api/tro-ly
+  participant DB as SQLite
+  QT->>UI: mở trang Quản trị
+  UI->>R: GET tro-ly (Bearer JWT)
+  R->>R: can(ADMIN)
+  R->>DB: SELECT cau_hinh_tro_ly, thống kê và 100 dòng hoi_thoai mới nhất
+  R-->>UI: 200 cấu hình, thống kê, lịch sử
+  QT->>UI: sửa bật/tắt, tri thức bổ sung, bấm Lưu cấu hình
+  UI->>R: PUT tro-ly bat, tri_thuc
+  alt không phải quản trị viên hoặc tri thức quá 20000 ký tự
+    R-->>UI: 403 hoặc 400
+  else hợp lệ
+    R->>DB: UPDATE cau_hinh_tro_ly SET bat, tri_thuc, nguoi_cap_nhat, cap_nhat_luc
+    R->>DB: INSERT nhat_ky CAP_NHAT_TRO_LY (giá trị cũ, mới, hash)
+    R-->>UI: 200
+  end
+  UI-->>QT: "Đã lưu cấu hình trợ lý", ẩn hoặc hiện nút Trợ lý AI
+</pre></section>
+
+<h3>lop-ht-tro-ly</h3>
+<section id="lop-ht-tro-ly"><pre class="mermaid">
+classDiagram
+  direction LR
+  class KhungTroLy {
+    &lt;&lt;boundary&gt;&gt;
+    +moTroLy()
+    +hoiTroLy(cauHoi)
+  }
+  class TrangQuanLyTroLy {
+    &lt;&lt;boundary&gt;&gt;
+    +luuTroLy(form)
+  }
+  class TroLyControl {
+    &lt;&lt;controller&gt;&gt;
+    +hoi(nguoiDung, dsTinNhan) string
+    +layCauHinh()
+    +capNhatCauHinh(bat, triThuc)
+  }
+  class ITroLyAI {
+    &lt;&lt;interface&gt;&gt;
+  }
+  class IQuanLyTroLy {
+    &lt;&lt;interface&gt;&gt;
+  }
+  class IDungNguCanh {
+    &lt;&lt;interface&gt;&gt;
+  }
+  class IGoiMoHinh {
+    &lt;&lt;interface&gt;&gt;
+  }
+  class ILuuHoiThoai {
+    &lt;&lt;interface&gt;&gt;
+  }
+  class HoiThoai {
+    &lt;&lt;entity&gt;&gt;
+  }
+  class CauHinhTroLy {
+    &lt;&lt;entity&gt;&gt;
+  }
+  class DichVuAI {
+    &lt;&lt;external&gt;&gt;
+    Gemini API
+  }
+  KhungTroLy ..> ITroLyAI
+  TrangQuanLyTroLy ..> IQuanLyTroLy
+  TroLyControl ..|> ITroLyAI
+  TroLyControl ..|> IQuanLyTroLy
+  TroLyControl ..> IDungNguCanh
+  TroLyControl ..> IGoiMoHinh
+  TroLyControl ..> ILuuHoiThoai
+  IGoiMoHinh ..> DichVuAI
+  ILuuHoiThoai ..> HoiThoai
+  IQuanLyTroLy ..> CauHinhTroLy
 </pre></section>
 
 <h3>tt-tk-cham</h3>
@@ -1051,7 +1306,7 @@ const UC = {
     ['Người dùng', ['UC01 Xem danh sách và chi tiết cuộc thi', 'UC02 Xem kết quả và xếp hạng', 'UC03 Đăng nhập, đổi mật khẩu', 'UC21 Hỏi trợ lý AI']],
     ['Sinh viên', ['UC04 Đăng ký tham gia', 'UC05 Sửa hoặc rút hồ sơ', 'UC06 Nộp bài dự thi', 'UC07 Gửi đơn phúc khảo']],
     ['Giám khảo', ['UC08 Chấm điểm bài được phân công']],
-    ['Quản trị viên', ['UC09 Quản lý tài khoản', 'UC10 Xem thống kê tổng quan', 'UC11 Xem và kiểm tra nhật ký']],
+    ['Quản trị viên', ['UC09 Quản lý tài khoản', 'UC10 Xem thống kê tổng quan', 'UC11 Xem và kiểm tra nhật ký', 'UC22 Quản lý trợ lý AI']],
   ],
   phai: [
     ['Ban tổ chức', ['UC12 Tạo và cấu hình cuộc thi', 'UC13 Chuyển trạng thái cuộc thi', 'UC14 Duyệt hồ sơ đăng ký', 'UC15 Xuất danh sách thí sinh',
@@ -1105,7 +1360,9 @@ const UCCT = {
   'uc-ct-phuc-khao': { ucs: ['UC07 Gửi đơn phúc khảo', 'UC19 Xử lý đơn phúc khảo', 'UC08 Chấm lại bài'], tac: [['Sinh viên', [0]], ['Ban tổ chức', [1]], ['Giám khảo', [2]]],
     phu: [['Bác bỏ đơn', 1, 'extend'], ['Cho chấm lại', 1, 'extend']] },
   'uc-ct-tro-ly': { ucs: ['UC21 Hỏi trợ lý AI'], tac: [['Người dùng', [0]], ['Dịch vụ AI (Gemini)', [0]]],
-    phu: [['Dựng dữ liệu theo quyền', 0, 'include'], ['Kiểm tra giới hạn lượt hỏi', 0, 'include'], ['Chuyển mô hình dự phòng', 0, 'extend']] },
+    phu: [['Dựng dữ liệu theo quyền', 0, 'include'], ['Kiểm tra giới hạn lượt hỏi', 0, 'include'], ['Lưu lịch sử hỏi đáp', 0, 'include'], ['Chuyển mô hình dự phòng', 0, 'extend']] },
+  'uc-ct-quan-ly-tro-ly': { ucs: ['UC22 Quản lý trợ lý AI'], tac: [['Quản trị viên', [0]]],
+    phu: [['Bật, tắt trợ lý', 0, 'extend'], ['Cập nhật tri thức bổ sung', 0, 'extend'], ['Xem thống kê, lịch sử hỏi đáp', 0, 'extend']] },
 };
 for (const [id, d] of Object.entries(UCCT)) {
   const H = 64, RX = 135, RY = 22, W = 1000, tren = 60, cx = 420, px = 790;
