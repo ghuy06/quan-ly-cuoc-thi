@@ -201,7 +201,8 @@ app.post('/api/dang-nhap', (req, res) => {
 
 app.get('/api/toi', can(), (req, res) => {
   res.json({ ...req.u, la_btc: !!q1('SELECT 1 FROM ban_to_chuc WHERE nguoi_dung_id=?', req.u.id),
-    la_bgk: !!q1('SELECT 1 FROM phan_cong WHERE giam_khao_id=?', req.u.id) });
+    la_bgk: !!q1('SELECT 1 FROM phan_cong WHERE giam_khao_id=?', req.u.id),
+    tro_ly_bat: !!q1('SELECT bat FROM cau_hinh_tro_ly WHERE id=1').bat });
 });
 
 app.put('/api/toi/mat-khau', can(), (req, res) => {
@@ -726,6 +727,25 @@ Quy tắc:
 
 ${HUONG_DAN}`;
 
+// ----- Quản lý trợ lý AI (quản trị viên) -----
+app.get('/api/tro-ly', can('ADMIN'), (req, res) => {
+  const ch = q1('SELECT bat, tri_thuc, cap_nhat_luc FROM cau_hinh_tro_ly WHERE id=1');
+  const homNay = now().slice(0, 10);
+  res.json({ ...ch, bat: !!ch.bat,
+    thong_ke: q1(`SELECT COUNT(*) tong, COALESCE(SUM(thoi_diem >= ?),0) hom_nay, COALESCE(SUM(tra_loi IS NULL),0) loi,
+                  COUNT(DISTINCT nguoi_dung_id) nguoi_hoi FROM hoi_thoai`, homNay),
+    lich_su: q(`SELECT h.id, h.cau_hoi, h.tra_loi, h.mo_hinh, h.thoi_diem, n.ho_ten, n.mssv FROM hoi_thoai h
+                JOIN nguoi_dung n ON n.id=h.nguoi_dung_id ORDER BY h.id DESC LIMIT 100`) });
+});
+app.put('/api/tro-ly', can('ADMIN'), (req, res) => {
+  const cu = q1('SELECT bat, tri_thuc FROM cau_hinh_tro_ly WHERE id=1');
+  const moi = { bat: req.body.bat === undefined ? cu.bat : +!!req.body.bat, tri_thuc: req.body.tri_thuc === undefined ? cu.tri_thuc : tuyChon(req.body.tri_thuc, 20000) };
+  if (typeof req.body.tri_thuc === 'string' && req.body.tri_thuc.length > 20000) throw loi(400, 'Tri thức bổ sung tối đa 20000 ký tự');
+  run('UPDATE cau_hinh_tro_ly SET bat=?, tri_thuc=?, nguoi_cap_nhat=?, cap_nhat_luc=? WHERE id=1', moi.bat, moi.tri_thuc, req.u.id, now());
+  ghiNhatKy(req.u.id, 'CAP_NHAT_TRO_LY', 'cau_hinh_tro_ly', 1, { bat: cu.bat, so_ky_tu: cu.tri_thuc?.length || 0 }, { bat: moi.bat, so_ky_tu: moi.tri_thuc?.length || 0 });
+  res.json({ ok: true });
+});
+
 const luotHoi = new Map(); // uid -> các mốc thời gian hỏi trong 1 giờ gần nhất
 app.post('/api/chat', can(), async (req, res) => {
   const ds = Array.isArray(req.body.messages) ? req.body.messages.slice(-10) : [];
@@ -738,13 +758,21 @@ app.post('/api/chat', can(), async (req, res) => {
 
   const { AI_BASE_URL, AI_API_KEY } = process.env;
   const AI_MODEL = (process.env.AI_MODEL || '').trim().replace(/^models\//, '') || (/googleapis/.test(AI_BASE_URL) ? 'gemini-flash-latest' : '');
+  const cauHinh = q1('SELECT bat, tri_thuc FROM cau_hinh_tro_ly WHERE id=1');
+  if (!cauHinh.bat) throw loi(503, 'Trợ lý AI đang tạm tắt');
   if (!AI_BASE_URL || !AI_MODEL) throw loi(503, 'Trợ lý chưa được cấu hình');
   const t = Date.now(), cu = (luotHoi.get(req.u.id) || []).filter(x => t - x < 3600e3);
   if (cu.length >= 20) throw loi(429, 'Bạn đã hỏi 20 câu trong một giờ, vui lòng thử lại sau');
   luotHoi.set(req.u.id, [...cu, t]);
 
-  const he = `${LOI_NHAC}\n\n<du_lieu>\n${dungNguCanh(req.u)}\n</du_lieu>`;
+  const triThuc = cauHinh.tri_thuc ? `\n\nThông tin bổ sung do quản trị viên hệ thống cung cấp:\n${cauHinh.tri_thuc}` : '';
+  const he = `${LOI_NHAC}${triThuc}\n\n<du_lieu>\n${dungNguCanh(req.u)}\n</du_lieu>`;
+  // Lưu mỗi lượt hỏi (kể cả lỗi) để quản trị viên theo dõi chất lượng trợ lý
+  const luu = (traLoi, moHinh) => run('INSERT INTO hoi_thoai (nguoi_dung_id, cau_hoi, tra_loi, mo_hinh, thoi_diem) VALUES (?,?,?,?,?)',
+    req.u.id, tinNhan.at(-1).content, traLoi, moHinh, now());
+  let moHinh = AI_MODEL;
   const goiMoHinh = async model => {
+    moHinh = model;
     try {
       return await fetch(AI_BASE_URL.replace(/\/+$/, '') + '/chat/completions', {
         method: 'POST',
@@ -754,6 +782,7 @@ app.post('/api/chat', can(), async (req, res) => {
       });
     } catch (e) {
       console.error('Trợ lý AI: không gọi được mô hình:', e.message);
+      luu(null, model);
       if (e.name === 'TimeoutError') throw loi(504, 'Dịch vụ AI phản hồi quá chậm, vui lòng hỏi lại sau ít phút');
       throw loi(502, 'Trợ lý tạm thời không dùng được (không kết nối được dịch vụ AI)');
     }
@@ -771,6 +800,7 @@ app.post('/api/chat', can(), async (req, res) => {
     r = await goiMoHinh('gemini-flash-lite-latest');
   }
   if (!r.ok) {
+    luu(null, moHinh);
     const chiTiet = (await r.text().catch(() => '')).slice(0, 300);
     console.error('Trợ lý AI: mô hình trả lỗi', r.status, chiTiet);
     if ([429, 503].includes(r.status)) throw loi(503, 'Dịch vụ AI đang quá tải hoặc hết lượt miễn phí, vui lòng thử lại sau ít phút');
@@ -779,6 +809,7 @@ app.post('/api/chat', can(), async (req, res) => {
     throw loi(502, `Trợ lý tạm thời không dùng được (dịch vụ AI trả mã ${r.status}: ${(chiTiet.match(/"message":\s*"([^"]{0,120})/) || [])[1] || ''})`);
   }
   const traLoi = (await r.json().catch(() => null))?.choices?.[0]?.message?.content?.trim();
+  luu(traLoi || null, moHinh);
   if (!traLoi) throw loi(502, 'Trợ lý không trả lời được câu này, hãy hỏi lại cách khác');
   res.json({ tra_loi: traLoi });
 });

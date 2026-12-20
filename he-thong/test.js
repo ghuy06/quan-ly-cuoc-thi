@@ -192,6 +192,21 @@ test('trợ lý AI: ngữ cảnh theo quyền, giới hạn, lỗi mô hình', a
   cheDo = 'rong'; assert.equal((await hoi(btc)).ma, 502);
   cheDo = 'ok'; assert.equal((await hoi(btc)).ma, 200);
 
+  // Quản trị viên: tri thức bổ sung vào lời nhắc, lịch sử hỏi đáp, tắt trợ lý
+  const ad = await dn('admin@t.vn');
+  const sua = async (tk, body) => (await fetch(goc + '/tro-ly', { method: 'PUT', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tk } })).status;
+  const xem = async tk => (await fetch(goc + '/tro-ly', { headers: { Authorization: 'Bearer ' + tk } })).json();
+  assert.equal(await sua(btc, { bat: false }), 403, 'chỉ quản trị viên được cấu hình');
+  assert.equal(await sua(ad, { tri_thuc: 'Hỏi: Phòng thi ở đâu? Đáp: Tầng 3 nhà A2.' }), 200);
+  await hoi(btc, 'Phòng thi ở đâu?');
+  assert.match(nhan.at(-1).body.messages[0].content, /Tầng 3 nhà A2/);
+  const ls = await xem(ad);
+  assert.equal(ls.lich_su[0].cau_hoi, 'Phòng thi ở đâu?'); assert.equal(ls.lich_su[0].tra_loi, 'Trả lời giả');
+  assert.ok(ls.thong_ke.loi >= 3, 'lượt lỗi cũng được lưu');
+  assert.equal(await sua(ad, { bat: false }), 200);
+  assert.equal((await hoi(c)).ma, 503, 'tắt trợ lý thì không hỏi được');
+  assert.equal(await sua(ad, { bat: true }), 200);
+
   // Giới hạn 20 câu một giờ cho mỗi tài khoản (A đã hỏi 1 câu hợp lệ)
   for (let i = 0; i < 19; i++) assert.equal((await hoi(a)).ma, 200);
   assert.equal((await hoi(a)).ma, 429);

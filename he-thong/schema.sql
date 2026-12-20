@@ -131,6 +131,25 @@ CREATE TABLE IF NOT EXISTS nhat_ky (
   hash            TEXT NOT NULL
 );
 
+-- Trợ lý AI: cấu hình (một dòng duy nhất) và lịch sử hỏi đáp
+CREATE TABLE IF NOT EXISTS cau_hinh_tro_ly (
+  id              INTEGER PRIMARY KEY CHECK (id = 1),
+  bat             INTEGER NOT NULL DEFAULT 1 CHECK (bat IN (0,1)),
+  tri_thuc        TEXT,                              -- câu hỏi thường gặp do quản trị viên nhập
+  nguoi_cap_nhat  INTEGER REFERENCES nguoi_dung(id),
+  cap_nhat_luc    TEXT
+);
+INSERT OR IGNORE INTO cau_hinh_tro_ly (id) VALUES (1);
+
+CREATE TABLE IF NOT EXISTS hoi_thoai (
+  id              INTEGER PRIMARY KEY,
+  nguoi_dung_id   INTEGER NOT NULL REFERENCES nguoi_dung(id),
+  cau_hoi         TEXT NOT NULL,
+  tra_loi         TEXT,                              -- NULL nếu dịch vụ AI lỗi
+  mo_hinh         TEXT,
+  thoi_diem       TEXT NOT NULL
+);
+
 -- Khóa dữ liệu ở mức CSDL sau khi chốt sổ
 CREATE TRIGGER IF NOT EXISTS khoa_diem_ins BEFORE INSERT ON diem_so
 WHEN (SELECT c.trang_thai FROM bai_thi b JOIN ho_so_dang_ky h ON h.id = b.ho_so_id

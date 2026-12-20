@@ -75,6 +75,9 @@ function veKhung() {
   const muc = [['#/', 'Trang chủ'], ['#/ket-qua', 'Kết quả và Thành tích']];
   if (toi?.loai === 'CAN_BO') muc.push(['#/quan-ly/cuoc-thi', 'Quản lý cuộc thi'], ['#/cham', 'Chấm điểm']);
   if (toi?.loai === 'ADMIN') muc.push(['#/quan-tri', 'Quản trị']);
+  const tatTroLy = !!toi && !toi.tro_ly_bat; // quản trị viên tắt trợ lý thì ẩn nút
+  if (tatTroLy) $('#tro-ly').hidden = true;
+  $('#nut-tro-ly').hidden = tatTroLy || !$('#tro-ly').hidden;
   if (!$('#tro-ly').hidden) veTroLy(); // đổi tài khoản khi khung trợ lý đang mở
   $('#menu').innerHTML = muc.map(([duong, ten]) => {
     const chon = duong === '#/' ? (h === '' || h === '#/') : h.startsWith(duong.split('/').slice(0, 2).join('/'));
@@ -528,7 +531,7 @@ function guiDiem(id, gui) {
 // ---------- Quản trị ----------
 async function veQuanTri() {
   canDangNhap();
-  const [tk, nd, nk] = await Promise.all([api('GET', '/thong-ke'), api('GET', '/nguoi-dung'), api('GET', '/nhat-ky')]);
+  const [tk, nd, nk, tl] = await Promise.all([api('GET', '/thong-ke'), api('GET', '/nguoi-dung'), api('GET', '/nhat-ky'), api('GET', '/tro-ly')]);
   const LOAI = { ADMIN: 'Quản trị viên', CAN_BO: 'Cán bộ (BTC/BGK)', SINH_VIEN: 'Sinh viên' };
   return `<h2 style="font-size:24px;margin-bottom:12px">Thống kê tổng quan</h2>
     <div class="o-so"><div><b>${tk.cuoc_thi}</b>Cuộc thi</div><div><b>${tk.tai_khoan}</b>Tài khoản hoạt động</div><div><b>${tk.thi_sinh}</b>Thí sinh đã duyệt</div><div><b>${tk.khieu_nai_cho}</b>Đơn phúc khảo chờ</div></div>
@@ -542,10 +545,24 @@ async function veQuanTri() {
         <td>${u.trang_thai === 'ACTIVE' ? nhan(['Hoạt động', 'xanh']) : nhan(['Đã khóa', 'do'])}</td>
         <td>${u.id === toi.id ? '<span class="mo">(tài khoản của bạn)</span>' : `<button class="lk" onclick="khoaTaiKhoan(${u.id}, '${u.trang_thai === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE'}')">${u.trang_thai === 'ACTIVE' ? 'Khóa' : 'Mở khóa'}</button>`} ·
           <button class="lk" onclick="datLaiMatKhau(${u.id})">Đặt lại mật khẩu</button></td></tr>`).join('')}</table></div>
+    <div class="hang cach"><h2>Quản lý trợ lý AI</h2>${tl.bat ? nhan(['Đang bật', 'xanh']) : nhan(['Đang tắt', 'do'])}</div>
+    <div class="o-so" style="margin-top:12px"><div><b>${tl.thong_ke.hom_nay}</b>Câu hỏi hôm nay</div><div><b>${tl.thong_ke.tong}</b>Tổng câu hỏi</div><div><b>${tl.thong_ke.nguoi_hoi}</b>Người đã hỏi</div><div><b>${tl.thong_ke.loi}</b>Lượt lỗi dịch vụ AI</div></div>
+    <form class="the" style="margin:12px 0" onsubmit="event.preventDefault(); luuTroLy(this)">
+      <label class="hang" style="gap:8px;justify-content:flex-start"><input type="checkbox" name="bat" ${tl.bat ? 'checked' : ''} style="width:auto"> Bật trợ lý AI cho người dùng</label>
+      <label class="truong"><span>Tri thức bổ sung (câu hỏi thường gặp, thông tin chung). Trợ lý dùng nội dung này khi trả lời.</span>
+        <textarea name="tri_thuc" rows="5" maxlength="20000" placeholder="Hỏi: Phòng thi ở đâu?&#10;Đáp: Tầng 3 nhà A2.">${esc(tl.tri_thuc || '')}</textarea></label>
+      <p class="hang cach"><small class="mo">${tl.cap_nhat_luc ? 'Cập nhật lần cuối: ' + ngayGio(tl.cap_nhat_luc) : 'Chưa cập nhật lần nào'}</small><button class="nut do">Lưu cấu hình</button></p>
+    </form>
+    <div class="the" style="margin-bottom:20px;max-height:360px;overflow:auto"><table class="bang"><tr><th>Thời điểm</th><th>Người hỏi</th><th>Câu hỏi</th><th>Trả lời</th></tr>
+      ${tl.lich_su.map(h => `<tr><td>${ngayGio(h.thoi_diem)}</td><td>${esc(h.ho_ten)}${h.mssv ? ` (${esc(h.mssv)})` : ''}</td><td>${esc(h.cau_hoi)}</td>
+        <td>${h.tra_loi ? esc(h.tra_loi.length > 160 ? h.tra_loi.slice(0, 160) + '…' : h.tra_loi) : nhan(['Lỗi dịch vụ AI', 'do'])}</td></tr>`).join('') || '<tr><td colspan="4" class="mo">Chưa có câu hỏi nào.</td></tr>'}</table></div>
     <div class="hang cach"><h2>Nhật ký hệ thống</h2>${nk.nguyen_ven ? nhan(['Chuỗi băm nguyên vẹn', 'xanh']) : nhan(['Phát hiện nhật ký bị sửa', 'do'])}</div>
     <div class="the" style="margin-top:12px;max-height:420px;overflow:auto"><table class="bang"><tr><th>Thời điểm</th><th>Người thực hiện</th><th>Hành động</th><th>Đối tượng</th><th>Cũ → Mới</th><th>Lý do</th></tr>
       ${nk.ds.map(d => `<tr><td>${ngayGio(d.thoi_diem)}</td><td>${esc(d.ho_ten || 'Hệ thống (tự động)')}</td><td>${esc(d.hanh_dong)}</td><td>${esc(d.bang || '')} #${d.ban_ghi_id ?? ''}</td>
         <td>${esc(d.gia_tri_cu || '')} → ${esc(d.gia_tri_moi || '')}</td><td>${esc(d.ly_do || '')}</td></tr>`).join('')}</table></div>`;
+}
+function luuTroLy(f) {
+  lam(async () => { await api('PUT', '/tro-ly', { bat: f.bat.checked, tri_thuc: f.tri_thuc.value }); toi.tro_ly_bat = f.bat.checked; }, 'Đã lưu cấu hình trợ lý');
 }
 function locTaiKhoan() {
   const tu = $('#loc-tk').value.trim().toLowerCase(), loai = $('#loc-loai').value;
