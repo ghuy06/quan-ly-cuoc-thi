@@ -815,7 +815,7 @@ flowchart TB
   h -- Không, đã chốt sổ --> r[ROLLBACK] --> x4([409])
   h -- Có --> i[COMMIT] --> ok([200 hoặc 201 kèm JSON])
   f -- "Có, POST /api/chat" --> t1[Dựng dữ liệu theo quyền người hỏi]
-  t1 --> t2[Gọi dịch vụ AI, chờ tối đa 15 giây]
+  t1 --> t2[Gọi dịch vụ AI, chậm hoặc quá tải<br/>thì chuyển mô hình dự phòng]
   t2 --> t3[Lưu câu hỏi, câu trả lời vào hoi_thoai] --> ok
 </pre></section>
 
@@ -919,9 +919,9 @@ sequenceDiagram
     R->>DB: SELECT cuộc thi công khai, kết quả đã công bố
     R->>DB: SELECT cau_hinh_tro_ly (đang bật? tri thức bổ sung)
     R->>DB: SELECT hồ sơ của người hỏi, cuộc thi người hỏi làm Ban tổ chức
-    R->>G: POST chat/completions (lời nhắc hệ thống, thẻ du_lieu, tin nhắn), chờ tối đa 15 giây
-    alt mô hình quá tải 429 hoặc 503
-      R->>G: gọi lại với mô hình dự phòng gemini-flash-lite-latest
+    R->>G: POST chat/completions (lời nhắc hệ thống, thẻ du_lieu, tin nhắn), chờ tối đa 10 giây
+    alt mô hình quá tải 429, 503 hoặc quá 10 giây
+      R->>G: gọi lại với mô hình dự phòng gemini-flash-lite-latest, chờ tối đa 20 giây
     end
     alt vẫn lỗi hoặc quá thời gian
       R->>DB: INSERT hoi_thoai (câu hỏi, tra_loi = NULL)
@@ -952,7 +952,7 @@ flowchart TB
   end
   subgraph AI[Dịch vụ AI]
     a1(Sinh câu trả lời)
-    a2{Trả lời được<br/>trong 15 giây?}
+    a2{Trả lời được<br/>trong 10 giây?}
     a3{Mô hình dự phòng<br/>trả lời được?}
   end
   n1 --> h1

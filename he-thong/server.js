@@ -772,14 +772,15 @@ app.post('/api/chat', can(), async (req, res) => {
     req.u.id, tinNhan.at(-1).content, traLoi, moHinh, now());
   let moHinh = AI_MODEL;
   // Quá thời gian thì trả về mã 504 giả để luồng dưới chuyển sang mô hình dự phòng
-  const goiMoHinh = async (model, ms = 25000) => {
+  const goiMoHinh = async (model, ms = 10000) => {
     moHinh = model;
     try {
       return await fetch(AI_BASE_URL.replace(/\/+$/, '') + '/chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(AI_API_KEY ? { Authorization: 'Bearer ' + AI_API_KEY } : {}) },
-        body: JSON.stringify({ model, messages: [{ role: 'system', content: he }, ...tinNhan] }),
-        signal: AbortSignal.timeout(ms), // mô hình chính 25 giây, dự phòng 20 giây: tổng không quá ~45 giây
+        // Gemini bản mới "suy nghĩ" trước khi trả lời nên rất chậm; câu hỏi tra cứu chỉ cần mức thấp
+        body: JSON.stringify({ model, messages: [{ role: 'system', content: he }, ...tinNhan], ...(/googleapis/.test(AI_BASE_URL) ? { reasoning_effort: 'low' } : {}) }),
+        signal: AbortSignal.timeout(ms), // mô hình chính 10 giây, dự phòng 20 giây: tổng không quá ~30 giây
       });
     } catch (e) {
       console.error('Trợ lý AI: không gọi được mô hình:', e.message);

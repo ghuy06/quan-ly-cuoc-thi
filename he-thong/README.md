@@ -29,7 +29,7 @@ Kiểm thử trọn luồng nghiệp vụ: `npm test`.
 
 | Tệp | Nội dung |
 |---|---|
-| `schema.sql` | 12 bảng và 6 trigger khóa dữ liệu sau chốt sổ |
+| `schema.sql` | 14 bảng và 6 trigger khóa dữ liệu sau chốt sổ |
 | `server.js` | Toàn bộ API |
 | `seed.js` | Dữ liệu mẫu |
 | `test.js` | Kiểm thử từ tạo cuộc thi đến chốt sổ |
