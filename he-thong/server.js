@@ -6,6 +6,8 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { DatabaseSync } = require('node:sqlite');
+// Mọi mốc thời gian lưu theo giờ Việt Nam, kể cả khi máy chủ (Render) chạy giờ UTC
+process.env.TZ ||= 'Asia/Ho_Chi_Minh';
 
 const DB_FILE = process.env.DB_FILE || path.join(__dirname, 'data.db');
 const UPLOADS = process.env.UPLOADS || path.join(__dirname, 'uploads');
@@ -58,11 +60,14 @@ function ghiNhatKy(uid, hanhDong, bang, id, cu, moi, lyDo) {
 }
 
 // Chuyển trạng thái theo mốc thời gian (chạy trước mỗi request API)
+// Mỗi lần tự chuyển đều ghi nhật ký với người thực hiện để trống (hệ thống tự động)
 function dongBoThoiGian() {
   const t = now();
-  run("UPDATE cuoc_thi SET trang_thai='DONG_DANG_KY' WHERE trang_thai='MO_DANG_KY' AND han_dang_ky < ?", t);
-  run("UPDATE cuoc_thi SET trang_thai='DANG_THI' WHERE trang_thai='DONG_DANG_KY' AND bat_dau <= ?", t);
-  run("UPDATE cuoc_thi SET trang_thai='DANG_CHAM' WHERE trang_thai='DANG_THI' AND ket_thuc < ?", t);
+  for (const [tu, den, dk] of [['MO_DANG_KY', 'DONG_DANG_KY', 'han_dang_ky < ?'], ['DONG_DANG_KY', 'DANG_THI', 'bat_dau <= ?'], ['DANG_THI', 'DANG_CHAM', 'ket_thuc < ?']])
+    for (const { id } of q(`SELECT id FROM cuoc_thi WHERE trang_thai=? AND ${dk}`, tu, t)) {
+      run('UPDATE cuoc_thi SET trang_thai=? WHERE id=?', den, id);
+      ghiNhatKy(null, 'TU_DONG_CHUYEN_TRANG_THAI', 'cuoc_thi', id, tu, den);
+    }
 }
 
 // ---------- Nghiệp vụ dùng chung ----------
@@ -157,6 +162,11 @@ function luuTieuChi(cid, ds) {
 
 // ---------- Ứng dụng ----------
 const app = express();
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin' });
+  next();
+});
 app.use(express.json({ limit: '1mb' }));
 app.use('/api', (req, res, next) => {
   dongBoThoiGian();
@@ -173,17 +183,19 @@ const can = (...loai) => (req, res, next) => {
 };
 
 // ----- Xác thực -----
-const saiMatKhau = new Map(); // email -> { n, t }; chặn dò mật khẩu: 5 lần sai trong 5 phút
+// Chặn dò mật khẩu: 5 lần sai trong 5 phút. Đếm theo tài khoản (đổi email sang mã SV cũng không lách được).
+const saiMatKhau = new Map(); // khóa -> { n, t }
 app.post('/api/dang-nhap', (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase(), mk = String(req.body.mat_khau || '');
-  const s = saiMatKhau.get(email);
-  if (s && s.n >= 5 && Date.now() - s.t < 300000) throw loi(429, 'Sai mật khẩu quá nhiều lần, thử lại sau 5 phút');
   const u = q1("SELECT * FROM nguoi_dung WHERE (email=?1 OR lower(mssv)=?1) AND trang_thai='ACTIVE'", email); // email hoặc mã sinh viên
+  const khoa = u ? 'u' + u.id : email, s = saiMatKhau.get(khoa), t = Date.now();
+  if (s && s.n >= 5 && t - s.t < 300000) throw loi(429, 'Sai mật khẩu quá nhiều lần, thử lại sau 5 phút');
   if (!u || !dungMatKhau(mk, u.mat_khau_hash)) {
-    saiMatKhau.set(email, { n: s && Date.now() - s.t < 300000 ? s.n + 1 : 1, t: Date.now() });
+    if (saiMatKhau.size > 10000) for (const [k, v] of saiMatKhau) if (t - v.t >= 300000) saiMatKhau.delete(k); // dọn mục hết hạn
+    saiMatKhau.set(khoa, { n: s && t - s.t < 300000 ? s.n + 1 : 1, t });
     throw loi(401, 'Tài khoản hoặc mật khẩu không đúng');
   }
-  saiMatKhau.delete(email);
+  saiMatKhau.delete(khoa);
   res.json({ token: jwt.sign({ id: u.id }, SECRET, { expiresIn: '8h' }) });
 });
 
@@ -265,7 +277,8 @@ app.get('/api/can-bo', can('CAN_BO'), (req, res) =>
 app.get('/api/cuoc-thi', (req, res) => {
   const uid = req.u?.id || 0;
   res.json(q(`SELECT c.*, EXISTS (SELECT 1 FROM ban_to_chuc v WHERE v.cuoc_thi_id=c.id AND v.nguoi_dung_id=?) la_btc
-              FROM cuoc_thi c ORDER BY c.bat_dau DESC`, uid).filter(c => c.trang_thai !== 'BAN_NHAP' || c.la_btc));
+              FROM cuoc_thi c ORDER BY c.bat_dau DESC`, uid).filter(c => c.trang_thai !== 'BAN_NHAP' || c.la_btc)
+    .map(c => ({ ...c, tieu_chi: q('SELECT ten, diem_toi_da FROM tieu_chi WHERE cuoc_thi_id=? ORDER BY id', c.id) })));
 });
 
 app.get('/api/cuoc-thi/:id', (req, res) => {
@@ -352,11 +365,11 @@ const tenTep = v => {
 app.post('/api/cuoc-thi/:id/dang-ky', can('SINH_VIEN'), (req, res) => {
   const c = layCuocThi(req.params.id), b = req.body;
   if (c.trang_thai !== 'MO_DANG_KY') throw loi(409, 'Cuộc thi không trong thời gian mở đăng ký');
-  const ds = [...new Set([req.u.mssv, ...(Array.isArray(b.thanh_vien) ? b.thanh_vien : [])].map(s => String(s).trim()).filter(Boolean))];
+  const ds = [...new Set([req.u.mssv, ...(Array.isArray(b.thanh_vien) ? b.thanh_vien : [])].map(s => String(s).trim().toUpperCase()).filter(Boolean))];
   if (c.hinh_thuc === 'CA_NHAN' && ds.length > 1) throw loi(400, 'Cuộc thi này chỉ nhận đăng ký cá nhân');
   if (ds.length > c.so_tv_toi_da) throw loi(400, `Đội tối đa ${c.so_tv_toi_da} thành viên`);
   const tenDoi = c.hinh_thuc === 'DOI' ? chuoi(b.ten_doi, 'tên đội', 100) : null;
-  const tv = ds.map(m => q1("SELECT id, mssv FROM nguoi_dung WHERE mssv=? AND loai='SINH_VIEN' AND trang_thai='ACTIVE'", m)
+  const tv = ds.map(m => q1("SELECT id, mssv FROM nguoi_dung WHERE upper(mssv)=? AND loai='SINH_VIEN' AND trang_thai='ACTIVE'", m)
     || (() => { throw loi(400, `Không tìm thấy sinh viên có mã ${m}`); })());
   for (const t of tv) {
     if (q1(`SELECT 1 FROM thanh_vien t JOIN ho_so_dang_ky h ON h.id=t.ho_so_id
@@ -396,8 +409,10 @@ app.put('/api/ho-so/:id', can(), (req, res) => { // trưởng nhóm sửa hồ s
   ycTruongNhom(req, h);
   if (h.trang_thai !== 'CHO_DUYET' || layCuocThi(h.cuoc_thi_id).trang_thai !== 'MO_DANG_KY')
     throw loi(409, 'Chỉ sửa được hồ sơ đang chờ duyệt khi còn hạn đăng ký');
-  run("UPDATE ho_so_dang_ky SET de_tai=?, gvhd=?, sdt=?, tep_minh_chung=COALESCE(?, tep_minh_chung), updated_at=? WHERE id=?",
-    tuyChon(b.de_tai, 500), tuyChon(b.gvhd, 100), tuyChon(b.sdt, 20), tenTep(b.tep_minh_chung), now(), h.id);
+  const moi = { ten_doi: h.ten_doi && b.ten_doi !== undefined ? chuoi(b.ten_doi, 'tên đội', 100) : h.ten_doi, de_tai: tuyChon(b.de_tai, 500), gvhd: tuyChon(b.gvhd, 100), sdt: tuyChon(b.sdt, 20) };
+  run("UPDATE ho_so_dang_ky SET ten_doi=?, de_tai=?, gvhd=?, sdt=?, tep_minh_chung=COALESCE(?, tep_minh_chung), updated_at=? WHERE id=?",
+    moi.ten_doi, moi.de_tai, moi.gvhd, moi.sdt, tenTep(b.tep_minh_chung), now(), h.id);
+  ghiNhatKy(req.u.id, 'SUA_HO_SO', 'ho_so_dang_ky', h.id, { ten_doi: h.ten_doi, de_tai: h.de_tai, gvhd: h.gvhd, sdt: h.sdt }, moi);
   res.json({ ok: true });
 });
 
@@ -407,6 +422,7 @@ app.post('/api/ho-so/:id/rut', can(), (req, res) => {
   const duoc = h.trang_thai === 'CHO_DUYET' || (h.trang_thai === 'DA_DUYET' && c.trang_thai === 'MO_DANG_KY');
   if (!duoc) throw loi(409, 'Không thể rút hồ sơ ở giai đoạn này');
   run("UPDATE ho_so_dang_ky SET trang_thai='DA_RUT', updated_at=? WHERE id=?", now(), h.id);
+  ghiNhatKy(req.u.id, 'RUT_HO_SO', 'ho_so_dang_ky', h.id, h.trang_thai, 'DA_RUT');
   res.json({ ok: true });
 });
 
@@ -546,7 +562,9 @@ app.post('/api/cuoc-thi/:id/tong-hop', can(), (req, res) => {
   ycBTC(req, c.id);
   if (c.trang_thai !== 'DANG_CHAM') throw loi(409, 'Chỉ tổng hợp khi cuộc thi đang ở giai đoạn chấm');
   giaoDich(() => tongHop(c.id));
-  res.json({ chua_cham: baiChuaCham(c.id).length, ket_qua: bangKetQua(c.id) });
+  const chuaNop = q1(`SELECT COUNT(*) n FROM ho_so_dang_ky h WHERE h.cuoc_thi_id=? AND h.trang_thai='DA_DUYET'
+                      AND NOT EXISTS (SELECT 1 FROM bai_thi b WHERE b.ho_so_id=h.id)`, c.id).n; // không có bài thì không xếp hạng
+  res.json({ chua_cham: baiChuaCham(c.id).length, chua_nop: chuaNop, ket_qua: bangKetQua(c.id) });
 });
 
 app.get('/api/cuoc-thi/:id/ket-qua', (req, res) => {
@@ -732,10 +750,11 @@ app.post('/api/chat', can(), async (req, res) => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(AI_API_KEY ? { Authorization: 'Bearer ' + AI_API_KEY } : {}) },
         body: JSON.stringify({ model, messages: [{ role: 'system', content: he }, ...tinNhan] }),
-        signal: AbortSignal.timeout(60000),
+        signal: AbortSignal.timeout(15000), // tối đa 2 lượt gọi (~30 giây) để giao diện không treo
       });
     } catch (e) {
       console.error('Trợ lý AI: không gọi được mô hình:', e.message);
+      if (e.name === 'TimeoutError') throw loi(504, 'Dịch vụ AI phản hồi quá chậm, vui lòng hỏi lại sau ít phút');
       throw loi(502, 'Trợ lý tạm thời không dùng được (không kết nối được dịch vụ AI)');
     }
   };
@@ -746,12 +765,10 @@ app.post('/api/chat', can(), async (req, res) => {
     console.error('Trợ lý AI: AI_MODEL không dùng được, chuyển sang gemini-flash-latest');
     r = await goiMoHinh('gemini-flash-latest');
   }
-  // Gemini quá tải (503) hoặc hết lượt (429): chờ 1 giây thử lại, rồi chuyển sang bản Flash-Lite (hạn mức riêng)
-  for (const m of [AI_MODEL, 'gemini-flash-lite-latest']) {
-    if (![429, 500, 503].includes(r.status) || !/googleapis/.test(AI_BASE_URL)) break;
-    console.error('Trợ lý AI: mô hình trả', r.status, '- thử lại với', m);
-    await new Promise(t => setTimeout(t, 1000));
-    r = await goiMoHinh(m);
+  // Gemini quá tải (503) hoặc hết lượt (429): chuyển ngay sang bản Flash-Lite (hạn mức riêng)
+  if ([429, 500, 503].includes(r.status) && /googleapis/.test(AI_BASE_URL)) {
+    console.error('Trợ lý AI: mô hình trả', r.status, '- chuyển sang gemini-flash-lite-latest');
+    r = await goiMoHinh('gemini-flash-lite-latest');
   }
   if (!r.ok) {
     const chiTiet = (await r.text().catch(() => '')).slice(0, 300);

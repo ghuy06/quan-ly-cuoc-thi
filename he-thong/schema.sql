@@ -156,3 +156,8 @@ CREATE TRIGGER IF NOT EXISTS khoa_ket_qua_del BEFORE DELETE ON ket_qua
 WHEN (SELECT c.trang_thai FROM ho_so_dang_ky h JOIN cuoc_thi c ON c.id = h.cuoc_thi_id
       WHERE h.id = OLD.ho_so_id) = 'DA_KHOA'
 BEGIN SELECT RAISE(ABORT, 'Cuộc thi đã chốt sổ, kết quả chỉ đọc'); END;
+
+CREATE TRIGGER IF NOT EXISTS khoa_ket_qua_ins BEFORE INSERT ON ket_qua
+WHEN (SELECT c.trang_thai FROM ho_so_dang_ky h JOIN cuoc_thi c ON c.id = h.cuoc_thi_id
+      WHERE h.id = NEW.ho_so_id) = 'DA_KHOA'
+BEGIN SELECT RAISE(ABORT, 'Cuộc thi đã chốt sổ, kết quả chỉ đọc'); END;

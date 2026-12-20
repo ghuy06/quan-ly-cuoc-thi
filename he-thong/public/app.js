@@ -130,6 +130,7 @@ async function veTrangChu() {
           <span class="nhan ${mauTT(c.trang_thai)}">${TT_CUOC_THI[c.trang_thai]}</span>
           <div class="noi-dung" style="margin-top:12px">${esc(c.mo_ta || 'Chưa có mô tả.')}</div>
           ${c.the_le ? `<h4>Thể lệ</h4><div class="noi-dung">${esc(c.the_le)}</div>` : ''}
+          ${c.tieu_chi?.length ? `<h4>Tiêu chí chấm</h4><ul class="noi-dung">${c.tieu_chi.map(t => `<li>${esc(t.ten)}: ${t.diem_toi_da} điểm</li>`).join('')}</ul>` : ''}
           <dl>
             <dt>Loại hình</dt><dd>${esc(LOAI_HINH[c.loai_hinh])}</dd>
             <dt>Hình thức</dt><dd>${c.hinh_thuc === 'DOI' ? `Đội nhóm, tối đa ${c.so_tv_toi_da} người` : 'Cá nhân'}</dd>
@@ -261,12 +262,14 @@ async function veCaNhan() {
     </div>
     <div class="the"><h3>Kết quả của tôi</h3>
       ${coKq.map(h => {
-        const duocPK = h.trang_thai_cuoc_thi === 'DA_CONG_BO' && h.bai_thi && h.ket_qua && !h.khieu_nai;
+        const hetHan = h.han_phuc_khao && new Date(h.han_phuc_khao) < new Date();
+        const duocPK = h.trang_thai_cuoc_thi === 'DA_CONG_BO' && h.bai_thi && h.ket_qua && !h.khieu_nai && !hetHan;
         return `<div class="muc"><div><h4>${esc(h.ten_cuoc_thi)}</h4>
           <small>Ngày: ${h.ket_qua ? ngay(h.ket_thuc) : TT_CUOC_THI[h.trang_thai_cuoc_thi]}</small>
           <small>Điểm số: ${h.ket_qua ? `<b>${h.ket_qua.tong_diem}</b> (hạng ${h.ket_qua.xep_hang})` : ''}</small>
           <small>Đạt giải: <b>${esc(h.ket_qua?.giai_thuong || '')}</b></small>
-          ${h.khieu_nai ? `<small>Phúc khảo: ${nhan(TT_DON[h.khieu_nai.trang_thai])} ${esc(h.khieu_nai.phan_hoi || '')}</small>` : ''}</div>
+          ${h.khieu_nai ? `<small>Phúc khảo: ${nhan(TT_DON[h.khieu_nai.trang_thai])} ${esc(h.khieu_nai.phan_hoi || '')}</small>` : ''}
+          ${!h.khieu_nai && hetHan && h.trang_thai_cuoc_thi === 'DA_CONG_BO' ? '<small class="mo">Đã hết hạn phúc khảo</small>' : ''}</div>
           <button class="nut do" ${duocPK ? `onclick="moPhucKhao(${h.bai_thi.id})"` : 'disabled'}>Phúc khảo</button></div>`;
       }).join('') || '<p class="mo">Chưa có kết quả.</p>'}
     </div>
@@ -282,8 +285,9 @@ function nopBai(id, input) { lam(async () => api('POST', `/ho-so/${id}/bai-thi`,
 function rutHoSo(id) { if (confirm('Rút hồ sơ đăng ký này?')) lam(() => api('POST', `/ho-so/${id}/rut`), 'Đã rút hồ sơ'); }
 function moSuaHoSo(id) {
   const h = window.hsToi.find(x => x.id === id);
-  moModal('Sửa hồ sơ', `<form onsubmit="event.preventDefault(); lam(async () => api('PUT', '/ho-so/${id}', { de_tai: this.de_tai.value, gvhd: this.gvhd.value, sdt: this.sdt.value, tep_minh_chung: await taiLen(this.mc) }), 'Đã lưu hồ sơ')">
+  moModal('Sửa hồ sơ', `<form onsubmit="event.preventDefault(); lam(async () => api('PUT', '/ho-so/${id}', { ten_doi: this.ten_doi?.value, de_tai: this.de_tai.value, gvhd: this.gvhd.value, sdt: this.sdt.value, tep_minh_chung: await taiLen(this.mc) }), 'Đã lưu hồ sơ')">
     <p class="mo">Sửa được khi hồ sơ đang chờ duyệt và còn hạn đăng ký.</p>
+    ${h.ten_doi ? `<label class="truong"><span>Tên đội</span><input name="ten_doi" required maxlength="100" value="${esc(h.ten_doi)}"></label>` : ''}
     <label class="truong"><span>Tên dự án / đề tài</span><input name="de_tai" value="${esc(h.de_tai || '')}"></label>
     <label class="truong"><span>Giảng viên hướng dẫn</span><input name="gvhd" value="${esc(h.gvhd || '')}"></label>
     <label class="truong"><span>Số điện thoại</span><input name="sdt" value="${esc(h.sdt || '')}"></label>
@@ -448,7 +452,8 @@ async function qlKetQua(ct, chonCT) {
 async function tongHopDiem(cid) {
   try {
     const r = await api('POST', `/cuoc-thi/${cid}/tong-hop`);
-    bao(r.chua_cham ? `Đã tổng hợp. Còn ${r.chua_cham} bài thi chưa có đủ điểm.` : 'Đã tổng hợp, mọi bài đã đủ điểm.', !!r.chua_cham);
+    bao((r.chua_cham ? `Đã tổng hợp. Còn ${r.chua_cham} bài thi chưa có đủ điểm.` : 'Đã tổng hợp, mọi bài đã đủ điểm.')
+      + (r.chua_nop ? ` Có ${r.chua_nop} hồ sơ đã duyệt nhưng chưa nộp bài (không được xếp hạng).` : ''), !!(r.chua_cham || r.chua_nop));
     ve();
   } catch (e) { bao(e.message, true); }
 }
@@ -530,15 +535,22 @@ async function veQuanTri() {
     <div class="the" style="margin-bottom:20px"><p>Hồ sơ theo trạng thái: ${tk.ho_so.map(h => `${nhan(TT_HO_SO[h.trang_thai])} ${h.n}`).join(' · ') || 'chưa có'}</p>
       <p>Cuộc thi theo trạng thái: ${tk.theo_trang_thai.map(c => `${TT_CUOC_THI[c.trang_thai]}: ${c.n}`).join(' · ') || 'chưa có'}</p></div>
     <div class="hang cach"><h2>Quản lý tài khoản</h2><button class="nut do" onclick="moTaoTaiKhoan()">⊕ Thêm tài khoản</button></div>
-    <div class="the" style="margin:12px 0 20px"><table class="bang"><tr><th>Mã SV</th><th>Họ tên</th><th>Email</th><th>Loại</th><th>Trạng thái</th><th>Thao tác</th></tr>
-      ${nd.map(u => `<tr><td>${esc(u.mssv || '')}</td><td>${esc(u.ho_ten)}</td><td>${esc(u.email)}</td><td>${LOAI[u.loai]}</td>
+    <div class="hang" style="margin-top:12px;gap:8px"><input id="loc-tk" type="search" placeholder="Tìm theo mã SV, họ tên, email" oninput="locTaiKhoan()" style="flex:1">
+      <select id="loc-loai" onchange="locTaiKhoan()"><option value="">Tất cả loại</option>${Object.entries(LOAI).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
+    <div class="the" style="margin:12px 0 20px;max-height:420px;overflow:auto"><table class="bang" id="bang-tk"><tr><th>Mã SV</th><th>Họ tên</th><th>Email</th><th>Loại</th><th>Trạng thái</th><th>Thao tác</th></tr>
+      ${nd.map(u => `<tr data-loai="${u.loai}"><td>${esc(u.mssv || '')}</td><td>${esc(u.ho_ten)}</td><td>${esc(u.email)}</td><td>${LOAI[u.loai]}</td>
         <td>${u.trang_thai === 'ACTIVE' ? nhan(['Hoạt động', 'xanh']) : nhan(['Đã khóa', 'do'])}</td>
-        <td><button class="lk" onclick="khoaTaiKhoan(${u.id}, '${u.trang_thai === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE'}')">${u.trang_thai === 'ACTIVE' ? 'Khóa' : 'Mở khóa'}</button> ·
+        <td>${u.id === toi.id ? '<span class="mo">(tài khoản của bạn)</span>' : `<button class="lk" onclick="khoaTaiKhoan(${u.id}, '${u.trang_thai === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE'}')">${u.trang_thai === 'ACTIVE' ? 'Khóa' : 'Mở khóa'}</button>`} ·
           <button class="lk" onclick="datLaiMatKhau(${u.id})">Đặt lại mật khẩu</button></td></tr>`).join('')}</table></div>
     <div class="hang cach"><h2>Nhật ký hệ thống</h2>${nk.nguyen_ven ? nhan(['Chuỗi băm nguyên vẹn', 'xanh']) : nhan(['Phát hiện nhật ký bị sửa', 'do'])}</div>
     <div class="the" style="margin-top:12px;max-height:420px;overflow:auto"><table class="bang"><tr><th>Thời điểm</th><th>Người thực hiện</th><th>Hành động</th><th>Đối tượng</th><th>Cũ → Mới</th><th>Lý do</th></tr>
-      ${nk.ds.map(d => `<tr><td>${ngayGio(d.thoi_diem)}</td><td>${esc(d.ho_ten || 'Hệ thống ngoài')}</td><td>${esc(d.hanh_dong)}</td><td>${esc(d.bang || '')} #${d.ban_ghi_id ?? ''}</td>
+      ${nk.ds.map(d => `<tr><td>${ngayGio(d.thoi_diem)}</td><td>${esc(d.ho_ten || 'Hệ thống (tự động)')}</td><td>${esc(d.hanh_dong)}</td><td>${esc(d.bang || '')} #${d.ban_ghi_id ?? ''}</td>
         <td>${esc(d.gia_tri_cu || '')} → ${esc(d.gia_tri_moi || '')}</td><td>${esc(d.ly_do || '')}</td></tr>`).join('')}</table></div>`;
+}
+function locTaiKhoan() {
+  const tu = $('#loc-tk').value.trim().toLowerCase(), loai = $('#loc-loai').value;
+  for (const r of [...$('#bang-tk').rows].slice(1))
+    r.hidden = (loai && r.dataset.loai !== loai) || !r.textContent.toLowerCase().includes(tu);
 }
 function moTaoTaiKhoan() {
   moModal('Thêm tài khoản', `<form onsubmit="event.preventDefault(); lam(() => api('POST', '/nguoi-dung', Object.fromEntries(new FormData(this))), 'Đã tạo tài khoản')">

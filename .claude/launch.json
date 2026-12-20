@@ -1,6 +1,0 @@
-{
-  "version": "0.0.1",
-  "configurations": [
-    { "name": "quan-ly-cuoc-thi", "runtimeExecutable": "node", "runtimeArgs": ["he-thong/server.js"], "port": 3000 }
-  ]
-}

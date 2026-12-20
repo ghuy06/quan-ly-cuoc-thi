@@ -48,9 +48,9 @@ const MK_CAN_BO = process.env.STAFF_PASSWORD || 'Kma@2026demo'; // btc, gk1..gk3
   await duyet(await dk(c1, 'sv1', { ten_doi: 'KMA.PTTKHT03', thanh_vien: ['AT200302'], de_tai: 'Hệ thống phát hiện xâm nhập bằng AI', gvhd: 'TS. Trần Trọng T' }));
   await dk(c1, 'sv3', { ten_doi: 'Nhóm Mật mã', de_tai: 'Đánh giá thuật toán mật mã hậu lượng tử', gvhd: 'TS. Lê Thị M' });
 
-  // 2. Đang mở đăng ký, cá nhân, điểm lấy từ hệ thống ngoài
+  // 2. Đang mở đăng ký, cá nhân
   const c2 = await tao({ ten: 'KMA CTF 2026', loai_hinh: 'CTF', hinh_thuc: 'CA_NHAN', tieu_chi: [{ ten: 'Điểm CTF', diem_toi_da: 100 }],
-    mo_ta: 'Thi an toàn thông tin dạng Jeopardy. Điểm được đồng bộ từ nền tảng thi.' });
+    mo_ta: 'Thi an toàn thông tin dạng Jeopardy. Thí sinh làm bài trên nền tảng thi của Ban tổ chức; giám khảo nhập điểm theo bảng điểm cuối cùng.' });
   await chuyen(c2, 'MO_DANG_KY');
 
   // 3. Đang chấm
@@ -73,8 +73,23 @@ const MK_CAN_BO = process.env.STAFF_PASSWORD || 'Kma@2026demo'; // btc, gk1..gk3
   for (const [i, p] of (await goi('GET', '/cham', tk.gk3)).reverse().entries()) await goi('PUT', `/phan-cong/${p.id}/diem`, tk.gk3, { diem: { [tc4]: diem[i] }, gui: true, nhan_xet: 'Bài làm tốt.' });
   await goi('POST', `/cuoc-thi/${c4}/cong-bo`, tk.btc);
 
-  // Lùi mốc thời gian của hai cuộc thi đã diễn ra cho giống thực tế
+  // 5. Cuộc thi tổ chức bên ngoài (Học viện cử đội đi thi), đã công bố và đã hết hạn phúc khảo: bấm Chốt điểm được ngay
+  const c5 = await tao({ ten: 'Sinh viên với An toàn thông tin 2026 (vòng loại khu vực)', loai_hinh: 'CTF', hinh_thuc: 'DOI', so_tv_toi_da: 3,
+    tieu_chi: [{ ten: 'Điểm vòng loại', diem_toi_da: 100 }],
+    mo_ta: 'Cuộc thi do đơn vị bên ngoài tổ chức. Học viện quản lý đăng ký, cử đội và lưu kết quả của các đội sinh viên tham gia.' });
+  await chuyen(c5, 'MO_DANG_KY');
+  await duyet(await dk(c5, 'sv5', { ten_doi: 'KMA.Phoenix', thanh_vien: ['at200306'] }));
+  await duyet(await dk(c5, 'sv2', { ten_doi: 'KMA.Falcon' }));
+  await chuyen(c5, 'DONG_DANG_KY', 'DANG_THI', 'DANG_CHAM');
+  const tc5 = (await goi('GET', `/cuoc-thi/${c5}`, tk.btc)).tieu_chi[0].id;
+  for (const b of await goi('GET', `/cuoc-thi/${c5}/bai-thi`, tk.btc)) await goi('PUT', `/bai-thi/${b.id}/phan-cong`, tk.btc, { giam_khao_ids: [id.gk1] });
+  for (const [i, p] of (await goi('GET', '/cham', tk.gk1)).filter(p => p.ten_cuoc_thi.startsWith('Sinh viên với')).entries())
+    await goi('PUT', `/phan-cong/${p.id}/diem`, tk.gk1, { diem: { [tc5]: [88, 76][i] }, gui: true });
+  await goi('POST', `/cuoc-thi/${c5}/cong-bo`, tk.btc);
+
+  // Lùi mốc thời gian của các cuộc thi đã diễn ra cho giống thực tế
   run('UPDATE cuoc_thi SET han_dang_ky=?, bat_dau=?, ket_thuc=? WHERE id IN (?,?)', ngay(-10) + ':00', ngay(-5) + ':00', ngay(-4) + ':00', c3, c4);
+  run('UPDATE cuoc_thi SET han_dang_ky=?, bat_dau=?, ket_thuc=?, han_phuc_khao=? WHERE id=?', ngay(-30) + ':00', ngay(-25) + ':00', ngay(-24) + ':00', ngay(-1) + ':00', c5);
   sv.close();
   // Danh sách sinh viên (tệp ds-sinh-vien.csv: mssv, họ tên, mật khẩu đã băm): tài khoản và mật khẩu = mã SV viết thường
   const tepDS = require('path').join(__dirname, 'ds-sinh-vien.csv');
