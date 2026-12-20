@@ -388,7 +388,9 @@ flowchart LR
     db[("«artifact» data.db<br/>SQLite")]
     up[["«artifact» uploads/<br/>tệp bài thi, minh chứng"]]
   end
+  ai["«device» Dịch vụ AI (Google Gemini)<br/>API kiểu OpenAI"]
   br -- "HTTPS, JSON, JWT" --> app
+  app -- "HTTPS, khóa AI_API_KEY" --> ai
   app -- "node:sqlite" --> db
   app -- "hệ thống tệp" --> up
 </pre></section>
@@ -823,6 +825,60 @@ sequenceDiagram
   UI-->>BTC: cập nhật danh sách hồ sơ
 </pre></section>
 
+<h3>uc-ct-tro-ly</h3>
+<section id="uc-ct-tro-ly"></section>
+
+<h3>tt-pt-tro-ly</h3>
+<section id="tt-pt-tro-ly"><pre class="mermaid">
+sequenceDiagram
+  autonumber
+  actor ND as Người dùng
+  participant B as KhungTroLy (boundary)
+  participant C as TroLyControl (control)
+  participant E as CuocThi, HoSoDangKy, KetQua, DonKhieuNai (entity)
+  participant AI as Dịch vụ AI
+  ND->>B: nhập câu hỏi
+  B->>C: hoi(nguoiDung, cauHoi, lichSu)
+  C->>C: kiểm tra đã đăng nhập, độ dài câu hỏi, số lượt hỏi trong giờ
+  C->>E: đọc cuộc thi công khai, kết quả đã công bố
+  C->>E: đọc hồ sơ của chính người hỏi hoặc cuộc thi người hỏi làm Ban tổ chức
+  C->>AI: quy tắc + dữ liệu được phép xem + câu hỏi
+  AI-->>C: câu trả lời
+  C-->>B: câu trả lời
+  B-->>ND: hiển thị câu trả lời
+</pre></section>
+
+<h3>tt-tk-tro-ly</h3>
+<section id="tt-tk-tro-ly"><pre class="mermaid">
+sequenceDiagram
+  autonumber
+  actor ND as Người dùng
+  participant UI as app.js (khung trợ lý)
+  participant R as Express: POST /api/chat
+  participant DB as SQLite
+  participant G as Gemini API
+  ND->>UI: nhập câu hỏi, bấm Gửi
+  UI->>R: POST chat { messages: 10 lượt gần nhất } (Bearer JWT)
+  R->>R: kiểm tra JWT, vai trò, độ dài tin nhắn, tối đa 20 câu mỗi giờ
+  alt không hợp lệ hoặc vượt giới hạn
+    R-->>UI: 400, 401 hoặc 429
+  else hợp lệ
+    R->>DB: SELECT cuộc thi công khai, kết quả đã công bố
+    R->>DB: SELECT hồ sơ của người hỏi, cuộc thi người hỏi làm Ban tổ chức
+    R->>G: POST chat/completions (lời nhắc hệ thống, thẻ du_lieu, tin nhắn), chờ tối đa 15 giây
+    alt mô hình quá tải 429 hoặc 503
+      R->>G: gọi lại với mô hình dự phòng gemini-flash-lite-latest
+    end
+    alt vẫn lỗi hoặc quá thời gian
+      R-->>UI: 502, 503 hoặc 504 kèm thông báo dễ hiểu
+    else có câu trả lời
+      G-->>R: choices[0].message.content
+      R-->>UI: 200 { tra_loi }
+    end
+  end
+  UI-->>ND: hiển thị câu trả lời (đã thoát HTML)
+</pre></section>
+
 <h3>tt-tk-cham</h3>
 <section id="tt-tk-cham"><pre class="mermaid">
 sequenceDiagram
@@ -992,7 +1048,7 @@ classDiagram
 // Biểu đồ ca sử dụng vẽ tay bằng SVG để đúng ký hiệu UML (hình người, elip, khung hệ thống)
 const UC = {
   trai: [
-    ['Người dùng', ['UC01 Xem danh sách và chi tiết cuộc thi', 'UC02 Xem kết quả và xếp hạng', 'UC03 Đăng nhập, đổi mật khẩu']],
+    ['Người dùng', ['UC01 Xem danh sách và chi tiết cuộc thi', 'UC02 Xem kết quả và xếp hạng', 'UC03 Đăng nhập, đổi mật khẩu', 'UC21 Hỏi trợ lý AI']],
     ['Sinh viên', ['UC04 Đăng ký tham gia', 'UC05 Sửa hoặc rút hồ sơ', 'UC06 Nộp bài dự thi', 'UC07 Gửi đơn phúc khảo']],
     ['Giám khảo', ['UC08 Chấm điểm bài được phân công']],
     ['Quản trị viên', ['UC09 Quản lý tài khoản', 'UC10 Xem thống kê tổng quan', 'UC11 Xem và kiểm tra nhật ký']],
@@ -1048,6 +1104,8 @@ const UCCT = {
     phu: [['Kiểm tra đủ điểm', 0, 'include'], ['Kiểm tra hết hạn phúc khảo', 1, 'include']] },
   'uc-ct-phuc-khao': { ucs: ['UC07 Gửi đơn phúc khảo', 'UC19 Xử lý đơn phúc khảo', 'UC08 Chấm lại bài'], tac: [['Sinh viên', [0]], ['Ban tổ chức', [1]], ['Giám khảo', [2]]],
     phu: [['Bác bỏ đơn', 1, 'extend'], ['Cho chấm lại', 1, 'extend']] },
+  'uc-ct-tro-ly': { ucs: ['UC21 Hỏi trợ lý AI'], tac: [['Người dùng', [0]], ['Dịch vụ AI (Gemini)', [0]]],
+    phu: [['Dựng dữ liệu theo quyền', 0, 'include'], ['Kiểm tra giới hạn lượt hỏi', 0, 'include'], ['Chuyển mô hình dự phòng', 0, 'extend']] },
 };
 for (const [id, d] of Object.entries(UCCT)) {
   const H = 64, RX = 135, RY = 22, W = 1000, tren = 60, cx = 420, px = 790;
@@ -1055,15 +1113,16 @@ for (const [id, d] of Object.entries(UCCT)) {
   const yUC = [], yPhu = []; let dong = 0;
   d.ucs.forEach((_, i) => { const con = d.phu.filter(p => p[1] === i); const n = Math.max(1, con.length);
     yUC[i] = tren + (dong + n / 2) * H; con.forEach((p, k) => yPhu.push([p, tren + (dong + k + 0.5) * H])); dong += n; });
-  const cao = tren + dong * H + 40;
+  let yTruoc = -1e9; // tác nhân cách nhau tối thiểu 110px
+  const ayDs = d.tac.map(([, ds]) => (yTruoc = Math.max(ds.reduce((a, i) => a + yUC[i], 0) / ds.length, yTruoc + 110)));
+  const cao = Math.max(tren + dong * H + 40, yTruoc + 70);
   let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${cao}" font-family="Segoe UI, Arial" font-size="13">
     <defs><marker id="m-${id}" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0 0L10 5L0 10" fill="none" stroke="#222"/></marker></defs>
     <rect x="215" y="14" width="${W - 230}" height="${cao - 28}" fill="#fff" stroke="#222" stroke-width="1.5"/>
     <text x="${(215 + W - 15) / 2}" y="38" text-anchor="middle" font-weight="700" font-size="15">Hệ thống quản lý cuộc thi sinh viên</text>`;
   const elip = (x, y, t) => `<ellipse cx="${x}" cy="${y}" rx="${RX}" ry="${RY}" fill="#fff" stroke="#222" stroke-width="1.2"/><text x="${x}" y="${y + 4}" text-anchor="middle">${t}</text>`;
-  let yTruoc = -1e9;
-  d.tac.forEach(([ten, ds]) => {
-    let ay = ds.reduce((a, i) => a + yUC[i], 0) / ds.length; ay = Math.max(ay, yTruoc + 110); yTruoc = ay;
+  d.tac.forEach(([ten, ds], k) => {
+    const ay = ayDs[k];
     const ax = 95;
     s += `<g stroke="#222" stroke-width="1.5" fill="none"><circle cx="${ax}" cy="${ay - 22}" r="9"/><path d="M${ax} ${ay - 13}V${ay + 8}M${ax - 14} ${ay - 4}H${ax + 14}M${ax} ${ay + 8}l-11 16M${ax} ${ay + 8}l11 16"/></g>
       <text x="${ax}" y="${ay + 42}" text-anchor="middle" font-weight="600">${ten}</text>`;

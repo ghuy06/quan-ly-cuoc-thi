@@ -55,7 +55,7 @@ const ngu = ms => new Promise(r => setTimeout(r, ms));
   await chup('gd-gui-phuc-khao', undefined, '#/toi', `document.querySelector('.muc .nut.do:not([disabled])')?.click();`);
   // tạo sẵn một đơn phúc khảo (sv2) để có dữ liệu cho màn hình của Ban tổ chức
   await vao('sv2');
-  await js(`const h = (await api('GET', '/toi/ho-so')).find(x => x.trang_thai_cuoc_thi === 'DA_CONG_BO' && !x.khieu_nai);
+  await js(`const h = (await api('GET', '/toi/ho-so')).find(x => x.trang_thai_cuoc_thi === 'DA_CONG_BO' && !x.khieu_nai && new Date(x.han_phuc_khao) > new Date());
             if (h) await api('POST', '/bai-thi/' + h.bai_thi.id + '/khieu-nai', { ly_do: 'Em đề nghị xem lại điểm câu 3, phần trả lời đúng nhưng chưa được tính.' });`);
   await chup('gd-ql-cuoc-thi', 'btc', '#/quan-ly/cuoc-thi');
   await chup('gd-tao-cuoc-thi', undefined, '#/quan-ly/cuoc-thi', 'await moCuocThi();');
@@ -69,6 +69,13 @@ const ngu = ms => new Promise(r => setTimeout(r, ms));
   await chup('gd-cham', 'gk1', '#/cham');
   await chup('gd-phieu-cham', undefined, '#/cham', `const ds = await api('GET', '/cham'); await moPhieu((ds.find(p => p.duoc_sua && !p.da_gui_diem) || ds[0]).id);`);
   await chup('gd-quan-tri', 'admin', '#/quan-tri');
+
+  // Trợ lý AI: cần khóa API nên chụp trên máy chủ có cấu hình (mặc định bản Render)
+  await gui('Page.navigate', { url: (process.env.TRO_LY_URL || 'https://quan-ly-cuoc-thi.onrender.com') + '/' });
+  for (let i = 0; i < 240; i++) { await ngu(500); if (await js(`return typeof hoiTroLy === 'function'`).catch(() => false)) break; }
+  await vao('sv1');
+  await di('#/toi', `moTroLy(true); await hoiTroLy(null, 'Cuộc thi nào đang mở đăng ký? Hồ sơ của tôi thế nào?');`);
+  await luu('gd-tro-ly');
 
   ws.close(); edge.kill();
   await ngu(500);
