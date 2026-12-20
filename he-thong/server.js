@@ -771,19 +771,20 @@ app.post('/api/chat', can(), async (req, res) => {
   const luu = (traLoi, moHinh) => run('INSERT INTO hoi_thoai (nguoi_dung_id, cau_hoi, tra_loi, mo_hinh, thoi_diem) VALUES (?,?,?,?,?)',
     req.u.id, tinNhan.at(-1).content, traLoi, moHinh, now());
   let moHinh = AI_MODEL;
-  const goiMoHinh = async model => {
+  // Quá thời gian thì trả về mã 504 giả để luồng dưới chuyển sang mô hình dự phòng
+  const goiMoHinh = async (model, ms = 25000) => {
     moHinh = model;
     try {
       return await fetch(AI_BASE_URL.replace(/\/+$/, '') + '/chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(AI_API_KEY ? { Authorization: 'Bearer ' + AI_API_KEY } : {}) },
         body: JSON.stringify({ model, messages: [{ role: 'system', content: he }, ...tinNhan] }),
-        signal: AbortSignal.timeout(15000), // tối đa 2 lượt gọi (~30 giây) để giao diện không treo
+        signal: AbortSignal.timeout(ms), // mô hình chính 25 giây, dự phòng 20 giây: tổng không quá ~45 giây
       });
     } catch (e) {
       console.error('Trợ lý AI: không gọi được mô hình:', e.message);
+      if (e.name === 'TimeoutError') return new Response('quá thời gian', { status: 504 });
       luu(null, model);
-      if (e.name === 'TimeoutError') throw loi(504, 'Dịch vụ AI phản hồi quá chậm, vui lòng hỏi lại sau ít phút');
       throw loi(502, 'Trợ lý tạm thời không dùng được (không kết nối được dịch vụ AI)');
     }
   };
@@ -794,15 +795,16 @@ app.post('/api/chat', can(), async (req, res) => {
     console.error('Trợ lý AI: AI_MODEL không dùng được, chuyển sang gemini-flash-latest');
     r = await goiMoHinh('gemini-flash-latest');
   }
-  // Gemini quá tải (503) hoặc hết lượt (429): chuyển ngay sang bản Flash-Lite (hạn mức riêng)
-  if ([429, 500, 503].includes(r.status) && /googleapis/.test(AI_BASE_URL)) {
+  // Gemini quá tải (503), hết lượt (429) hoặc quá chậm (504): chuyển ngay sang bản Flash-Lite (nhanh hơn, hạn mức riêng)
+  if ([429, 500, 503, 504].includes(r.status) && /googleapis/.test(AI_BASE_URL)) {
     console.error('Trợ lý AI: mô hình trả', r.status, '- chuyển sang gemini-flash-lite-latest');
-    r = await goiMoHinh('gemini-flash-lite-latest');
+    r = await goiMoHinh('gemini-flash-lite-latest', 20000);
   }
   if (!r.ok) {
     luu(null, moHinh);
     const chiTiet = (await r.text().catch(() => '')).slice(0, 300);
     console.error('Trợ lý AI: mô hình trả lỗi', r.status, chiTiet);
+    if (r.status === 504) throw loi(504, 'Dịch vụ AI phản hồi quá chậm, vui lòng hỏi lại sau ít phút');
     if ([429, 503].includes(r.status)) throw loi(503, 'Dịch vụ AI đang quá tải hoặc hết lượt miễn phí, vui lòng thử lại sau ít phút');
     if ([401, 403].includes(r.status) || /api.?key/i.test(chiTiet)) throw loi(502, 'Trợ lý chưa có khóa API hợp lệ (biến AI_API_KEY)');
     if (r.status === 404) throw loi(502, 'Không tìm thấy mô hình AI (biến AI_MODEL)');
